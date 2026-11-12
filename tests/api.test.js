@@ -285,6 +285,7 @@ test('email on: confirmation, plain subject, encrypted at rest, scheduled follow
   assert.equal(sent.length, 1, 'confirmation sent at once');
   const m = sent[0]; assert.equal(m.to, 'hari@example.org'); assert.equal(m.subject, 'Your appointment', 'plain subject by default');
   assert.ok(m.text.includes(bk.body.ticket.meetUrl) && m.text.includes('/#ticket/' + bk.body.token) && m.text.includes('Dear Hari'));
+  assert.ok(m.text.includes('Join with the link below at the time. Nothing to install.') && m.text.includes('Cancel or move it using the link below.') && /If things get worse before \w+day/.test(m.text), 'wording follows the specification');
   assert.ok(!/matter|about why|topic/i.test(m.subject), 'nothing about why');
   // encrypted at rest
   const row = d2.prepare('SELECT * FROM contact_details').get();

@@ -125,6 +125,15 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     assert.ok(await e.locator('text=You are booked.').count() > 0, 'the booking itself is untouched');
   });
 
+  await test('copy follows the specification: wording matches the mode, and How it works explains mediation and arbitration', async () => {
+    const c = await newPage(); await c.goto(base + '#home');
+    assert.ok(await c.locator('text=If you would rather we never knew who you were.').count() > 0, 'spec anonymity wording when optional email is on');
+    assert.ok(await c.locator('text=Any name will do.').count() > 0);
+    await c.goto(base + '#how'); await c.waitForSelector('text=If a conversation is not enough');
+    for (const t of ['Mediation', 'Arbitration', 'Something else entirely', 'It suits almost nothing else.', 'You agree in advance to accept what they decide.']) assert.ok(await c.locator('text=' + t).count() > 0, t);
+    assert.ok(await c.locator('text=and any email we send').count() > 0, 'the language FAQ mentions emails when they exist');
+  });
+
   await test('the morning-after link (#again/<person>) lands on that person\'s times and carries nothing', async () => {
     const a = await newPage(); await a.goto(base + '#again/o1'); await a.waitForSelector('text=Choose a time with');
     assert.equal(await a.evaluate(() => location.hash), '#book'); assert.ok(await a.locator('.slot').count() > 0);
@@ -136,6 +145,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     const b2 = 'http://127.0.0.1:' + s2.address().port + '/', n = await newPage(); await toConfirm(n, b2);
     assert.equal(await n.locator('#d-cemail').count(), 0); assert.ok(await n.locator('text=Nothing to type').count() > 0);
     await n.goto(b2 + '#privacy'); assert.ok(!/encrypted/i.test(await n.locator('main').innerText()));
+    await n.goto(b2 + '#home'); assert.ok(await n.locator('text=We never ask who you are.').count() > 0, 'no-email wording when email is off');
     s2.close();
   });
 

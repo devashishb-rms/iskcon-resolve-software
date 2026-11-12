@@ -20,7 +20,9 @@ const DAYFMT = { weekday: 'long', day: 'numeric', month: 'long' }, TIMEFMT = { h
 const first = n => String(n || '').split(' ')[0];
 const pron = g => g === 'f' ? { s: 'she', S: 'She', o: 'her' } : { s: 'he', S: 'He', o: 'him' };
 const KEEP = 'If you used an address made just for this, keep it. It is the only way back to this conversation.';
-const URGENT = o => `If things get worse before then: this is not an emergency service. If you need help now, these are the people who can give it: ${o}/#urgent`;
+const URGENT = o => `This is not an emergency service. If you need help now, these are the people who can give it: ${o}/#urgent`;
+/* If a scheduling mailbox exists (SCHEDULE_EMAIL), say so; otherwise point to the in-app route, which keeps what people write to a fixed list. */
+const SCHEDULE_NOTE = o => process.env.SCHEDULE_EMAIL ? `If you need a different time and nothing suits, write to ${process.env.SCHEDULE_EMAIL}.` : `If you need a different time and nothing suits, choose "I can't find a time" on the booking page: ${o}/#book`;
 
 /* d: { name, plain, tz, ui_lang, origin, ticketUrl, meetUrl, slot, ombuds:{id,name,g,off} } */
 function confirm(d) {
@@ -29,13 +31,13 @@ function confirm(d) {
     d.name ? `Dear ${d.name},` : 'Hello,', '',
     `You are booked for ${fmtZone(d.slot, d.tz, DAYFMT)}, ${fmtZone(d.slot, d.tz, TIMEFMT)} your time.`,
     `You will be speaking with ${d.ombuds.name}. It will be ${fmt(d.slot, d.ombuds.off, TIMEFMT)} where ${p.s} is.`, '',
-    'Join with this link at the time. Nothing to install:', d.meetUrl, '',
+    'Join with the link below at the time. Nothing to install.', d.meetUrl, '',
     'What will happen',
     `${p.S} will spend the first few minutes explaining how this works and what ${p.s} can and cannot do. Then the time is yours. You do not need to have prepared anything, and you do not need to start at the beginning.`,
     `In the last ten minutes ${p.s} will set out the options you have, so you leave with something concrete even if nothing is resolved.`, '',
-    'Afterwards', 'We will send one email the next morning with two links: a few quick questions about how it went, and a direct route back to the same person if you would like to speak again. Nothing about what was discussed.', '',
-    'If you change your mind', 'Cancel or move it using your ticket. You do not have to give a reason, and nobody will ask:', d.ticketUrl, '',
-    URGENT(o), '', KEEP, ''].join('\n') };
+    'Afterwards', 'We will send one email the next morning with two links: a few quick questions about how it went, and a direct route back to the same person if you would like to speak again. Nothing about what was discussed, just the two links.', '',
+    'If you change your mind', 'Cancel or move it using the link below. You do not have to give a reason, and nobody will ask.', d.ticketUrl, SCHEDULE_NOTE(o), '',
+    `If things get worse before ${fmtZone(d.slot, d.tz, { weekday: 'long' })}`, URGENT(o), '', KEEP, ''].join('\n') };
 }
 function moved(d) {
   const p = pron(d.ombuds.g), l = L(d.ui_lang);
