@@ -48,6 +48,9 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 ## DEPLOYED 13 Nov: production = commit b1d74c4 (surveys with forms.json, honest web-server-log wording, UI/UX polish)
 Backup first: `pre-surveys-polish-*.db`. Verified read-only: health, config, bundle cached and compressed, data intact, survey table has the new column, clean service log, desktop and phone pages with no errors, no sideways scroll, demo pill gone.
 
+## Survey questions: DRAFT derived 13 Nov (not active)
+Searched every provided document and the project folders: the 19 questions are in none of them (the spec gives only sizes and purposes; no Google Form link exists in the project). A grounded draft is in `docs/SURVEY-QUESTIONS-DRAFT.md` and `server/forms.draft.json` (4 end-of-call + 15 three-week; questions T1-T9 are the existing Ombuds Services Survey verbatim; the other ten are derived from the spec's stated needs, each with its source). **Awaiting the sponsor's approval; copy into `server/forms.json` to use.** The five `ended_as` values could NOT be derived from anything provided: still needed from the sponsor.
+
 ## UI/UX polish pass (13 Nov)
 Reviewed real screenshots (`node tests/shots.js`, light and dark, desktop and phone) and fixed: stray focus box on headings; the demo's floating "Privacy inspector" pill removed from the live site; one calm type scale; consistent spacing between form groups (an inline `margin:0` on fieldsets had defeated it); aligned form rows; custom select chevrons; designed hover, focus and pressed states; soft depth on cards; a one-row header on phones with a scrollable menu; profile cards in label-over-value columns (about 40% shorter); the ticket's stored-data tables in a collapsible section; aligned home columns. Accessibility scan still clean, all suites green. Everything lives in the "POLISH LAYER" at the end of `public/css/styles.css`.
 
