@@ -95,7 +95,7 @@ resolve-demo.example.com {
 ### B. Docker (any host that runs containers)
 
 ```bash
-docker compose up -d --build        # http://localhost:8080
+docker compose up -d --build        # DEMO ONLY (static pages, no server/API): http://localhost:8080. Production is deploy/deploy.sh, not Docker.
 # or
 docker build -t resolve-prototype . && docker run -d -p 8080:80 resolve-prototype
 ```

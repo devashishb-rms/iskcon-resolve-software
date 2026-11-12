@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy the newest ISKCON Resolve database backup off the server
+[Service]
+Type=oneshot
+User=resolve
+EnvironmentFile=/etc/iskcon-resolve.env
+ExecStart=/opt/iskcon-resolve/deploy/offsite-backup.sh

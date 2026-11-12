@@ -145,7 +145,10 @@ function createApi(db, opts = {}) {
   const R = {};
   const route = (method, p, fn) => { R[method + ' ' + p] = fn; };
 
-  route('GET', '/api/health', () => ({ ok: true, live: true }));
+  route('GET', '/api/health', () => {   // answers only if the database is readable; an uptime monitor can alert on anything but "ok":true. Returns no identity or counts.
+    try { q('SELECT COUNT(*) AS n FROM staff').get(); return { ok: true, live: true, db: 'ok' }; }
+    catch (e) { throw new HttpError(503, 'database not available', 'health'); }
+  });
 
   route('GET', '/api/panel', () => {
     const rows = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
