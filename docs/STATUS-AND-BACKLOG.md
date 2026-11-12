@@ -1,4 +1,26 @@
-# ISKCON Resolve: status and backlog (12 Nov 2026)
+# ISKCON Resolve: status and backlog
+
+## >>> RESUME HERE (checkpoint, 12 Nov 2026, evening)
+**Git:** branch `live-sqlite-onboarding`, tag `checkpoint-2026-11-12`, working tree clean. Nothing is half-edited.
+**Production** (https://13-211-69-125.sslip.io) runs the commit `b35f264` build: live booking, onboarding, intake with ranked matching. It does NOT yet have the email server code or the taxonomy update.
+**Tests at the checkpoint:** 18 API tests, 14 live browser tests, 59 demo tests, all passing (the browser tests were last run before the email server half; rerun them).
+
+**What was in progress:** option C (optional "email me my ticket") and the taxonomy update.
+- Done and committed (`2e79ab5`): server half of option C: encrypted contact storage, SMTP sender, four email templates, scheduling, removal on cancel/delete/purge, tests.
+- **Next, in order, exactly as in `docs/RESUME-PLAN.md`:**
+  1. Browser half of option C. Code is located: `public/js/visitor.js` `vConfirm()` (line ~148, add an optional card after the "Nothing to type" callout), `public/js/live.js` `LACT.book` (line ~71, add `contact` and `uiLang` to the `/book` request), `livePTicket` (line ~94, show masked email + "Remove my email" button; the API returns `ticket.email` as `h***@example.org` or null), `liveStart` (line ~42, read `mail` from `/auth/config`), new `#again/<ombudsId>` route (target of the morning-after email), privacy wording shown only when `LV.mail`, and tests in `tests/live.e2e.js`.
+  2. Taxonomy update: 13 locations (ids `inN, inW, inS, inE, na, lac, sa, eu, rca, me, asia, af, aus`), 9 categories ending in "Other" (child protection removed), 8 "handled as" options; sample ombuds remapped; server migration guarded by `PRAGMA user_version`; update the tests that assert the old lists (`tests/e2e.js` ~238, 427-433, 516, 554).
+  3. Run all three test suites, then take a database backup and deploy with `deploy/deploy.sh` **only after asking the user**.
+- Email stays dormant in production until `SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM` are set in `/etc/iskcon-resolve.env` (for the organisation Gmail: an app password with `smtp.gmail.com`, port 465) and the service is restarted.
+
+**Decisions made so far (all final):** the spec is final; option C approved; skills-based matching approved as ranking only; scope is the booking service and records only (Workspace setup out); locations: use the 13 listed (the spec says 14 but lists 13); **SSH stays open to the internet and the sample ombuds stay live, both by the user's choice**.
+
+**Credentials and access:** server `ec2-user@13.211.69.125` with `~/.ssh/iskcon-saas`; admin login for the user's account email was created on the server (password was shown once; change it under Account).
+
+**Still open (needs the user):** the six questions at the end of `docs/GAP-ANALYSIS.md` (surveys 10 vs 4+15 questions, no-JavaScript requirement, mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
+
+---
+
 
 ## Live now: https://13-211-69-125.sslip.io
 Node 22 + SQLite behind nginx (service `iskcon-resolve`, data in `/var/lib/iskcon-resolve/resolve.db`, daily backups kept 14 days).
