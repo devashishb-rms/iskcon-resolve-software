@@ -83,7 +83,7 @@ function slotsFor(o){
 const freeWithin=o=>{const s=slotsFor(o);return s.length?Math.max(2,Math.ceil((s[0]-Date.now())/DAY)):null};
 
 /* ===== router ===== */
-const ROUTES_PUBLIC=['home','book','how','think','serve','contact','urgent','privacy','stories'];
+const ROUTES_PUBLIC=['home','book','how','think','serve','contact','urgent','privacy','privacy-policy','terms','stories'];
 const isTicket=r=>r.startsWith('ticket/');
 function route(){const h=(location.hash||'#home').slice(1);return h||'home'}
 function go(r){if(location.hash!=='#'+r)location.hash='#'+r;render()}   // draw now; the hashchange that follows redraws the same page

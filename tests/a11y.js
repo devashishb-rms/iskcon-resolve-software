@@ -36,7 +36,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
     const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, colorScheme: scheme });
     const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push('pageerror: ' + e.message));
     const tag = s => `${s} [${scheme}]`;
-    for (const h of ['home', 'how', 'think', 'serve', 'contact', 'urgent', 'privacy', 'stories', 'signin']) { await p.goto(base + '#' + h); await p.waitForSelector('h1'); await scan(tag('#' + h), p); }
+    for (const h of ['home', 'how', 'think', 'serve', 'contact', 'urgent', 'privacy', 'privacy-policy', 'terms', 'stories', 'signin']) { await p.goto(base + '#' + h); await p.waitForSelector('h1'); await scan(tag('#' + h), p); }
     // the booking flow
     await p.goto(base + '#book'); await p.waitForSelector('h1'); await scan(tag('book: doors'), p);
     await p.click('[data-act=door][data-d=narrow]'); await p.waitForSelector('#q1'); await scan(tag('book: questions'), p);

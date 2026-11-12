@@ -37,7 +37,7 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
 
   console.log('\nVisitor site');
   await test('home page: one-line centred title, confidentiality in an (i) pop-up that states the limit, notice can be dismissed', async () => {
-    assert.strictEqual(await page.locator('h1').first().innerText(), 'Somewhere to think it through.');
+    assert.strictEqual(await page.locator('h1').first().innerText(), 'Somewhere to share and understand.');
     const h = await page.locator('h1').first().boundingBox();
     assert.ok(h.height < 70, 'title must not wrap');
     const btn = page.locator('.info-btn'), pop = page.locator('#prom');
@@ -243,7 +243,7 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
 
   await test('language switch localises headline text and month names', async () => {
     await hash(page, 'home');
-    for (const [lang, h1] of [['ru', 'Место, где можно всё обдумать.'], ['hi', 'सोचने-समझने के लिए एक जगह।'], ['bn', 'ভেবে দেখার জন্য একটি জায়গা।'], ['es', 'Un lugar para pensarlo con calma.']]) {
+    for (const [lang, h1] of [['ru', 'Место, где можно поделиться и разобраться.'], ['hi', 'साझा करने और समझने की एक जगह।'], ['bn', 'শেয়ার করা ও বোঝার একটি জায়গা।'], ['es', 'Un lugar para compartir y comprender.']]) {
       await page.selectOption('#langsel', lang);
       assert.strictEqual(await page.locator('h1').first().innerText(), h1);
     }

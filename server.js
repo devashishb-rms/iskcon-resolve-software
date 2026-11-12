@@ -45,6 +45,7 @@ function liveBundle() {
     .replace('<head>', '<head>' + LIVE_META)
     // the live page never contains the demo's own furniture, so nothing of it can flash before the scripts run
     .replace('<div id="demobar">', '<div id="demobar" hidden style="display:none">')
+    .replace(/<span class="tag">[^<]*<\/span>/, '').replace(/<button class="reset"[^>]*>[^<]*<\/button>/, '')
     .replace('<button id="inspbtn"', '<button id="inspbtn" hidden style="display:none"')
     .replace('<aside id="insp" hidden', '<aside id="insp" hidden style="display:none"')
     .replace(/<title>[^<]*<\/title>/, '<title>ISKCON Resolve</title>')

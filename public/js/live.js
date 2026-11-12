@@ -37,7 +37,7 @@ async function liveStart(){
   const app=$('#app');app.innerHTML='<div class="wrap" style="padding:3rem 0"><p class="muted" role="status">Loading…</p></div>';
   /* One small request decides everything the first screen needs (and doubles as the "is the server there?" check). The panel, which only the
      booking pages need, is fetched in the same breath for those pages and in the background for all the others. */
-  const needsPanel=!/^(home|how|think|serve|contact|urgent|privacy|stories|signin|me|admin|survey|survey3|ticket\/|join\/)/.test(route());
+  const needsPanel=!/^(home|how|think|serve|contact|urgent|privacy|terms|stories|signin|me|admin|survey|survey3|ticket\/|join\/)/.test(route());
   let cf;
   try{const m=document.querySelector('meta[name="resolve-config"]');cf=m?JSON.parse(m.content):await api('/auth/config');LIVE=true}catch(e){LIVE=false;render();return}
   LV.google=cf.google;LV.mail=cf.mail;LV.survey=cf.survey||'ten';LV.surveys=cf.surveys||null;
@@ -51,7 +51,7 @@ async function liveStart(){
 
 /* ---------- drawing ---------- */
 const _render=render;
-const TITLES={survey3:'Three weeks on',admin:'Onboarding (admin)',home:'ISKCON Resolve',book:'Book a conversation',how:'How it works',think:'Work out your options',serve:'Serve as an ombuds',contact:'Contact',urgent:'Urgent help',privacy:'Privacy, in plain words',stories:'Stories',survey:'Survey',signin:'Ombuds sign in',me:'Your workspace'};
+const TITLES={survey3:'Three weeks on',admin:'Onboarding (admin)',home:'ISKCON Resolve',book:'Book a conversation',how:'How it works',think:'Work out your options',serve:'Serve as an ombuds',contact:'Contact',urgent:'Urgent help',privacy:'Privacy, in plain words','privacy-policy':'Privacy Policy',terms:'Terms of Service',stories:'Stories',survey:'Survey',signin:'Ombuds sign in',me:'Your workspace'};
 render=function(){
   if(!LIVE)return _render();
   const full=route(),r=full.split('?')[0],app=$('#app');if(!app)return;LV.qs=new URLSearchParams(full.split('?')[1]||'');

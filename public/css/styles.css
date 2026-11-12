@@ -577,3 +577,16 @@ nav.main a.navlogin.on,nav.main a.navlogin[aria-current="page"],nav.main a.navlo
   .stepsbar:not(.joinw .stepsbar) li{font-size:.7rem;padding:.18rem .42rem}
   .stepsbar:not(.joinw .stepsbar) li+li::before{left:-.68rem}
 }
+
+/* legal pages: a readable left-aligned column; headings stay modest */
+main.vis .legal{max-width:760px}
+main.vis .legal section{margin-top:.25rem}
+main.vis .legal h2{text-align:left;margin-inline:0;font-size:1.2rem}
+main.vis .legal p,main.vis .legal li{text-align:left;max-width:none}
+main.vis .legal section>p{margin-inline:0}
+main.vis .legal ul,main.vis .legal ol{padding-left:1.3rem;margin:.4rem 0 0}
+main.vis .legal li+li{margin-top:.55rem}
+main.vis .legal .clauses{counter-reset:none}
+.legaltable td,.legaltable th{vertical-align:top}
+.legalnav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;justify-content:center;padding-top:1.25rem;border-top:1px solid var(--line);font-size:.95rem}
+.legalnav a{font-weight:600}.legalnav [aria-current]{color:var(--muted);font-weight:600}
