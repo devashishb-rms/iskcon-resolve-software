@@ -52,6 +52,21 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     assert.equal(Object.keys(server.db.prepare('SELECT * FROM contacts LIMIT 1').get() || { m: 1 }).filter(k => /cat|concern|first/.test(k)).length, 0);
   });
 
+  await test('"Choose someone for me": the best fit with the soonest time is suggested, explained, and the visitor can still see everyone', async () => {
+    const m = await newPage(); await m.goto(base + '#book'); await m.click('[data-act=door][data-d=narrow]');
+    await m.selectOption('#q1', 'en'); await m.selectOption('#q2', 'eu'); await m.check('input[name=q3][value=np]'); await m.check('input[name=q4][value="4"]');
+    await m.click('[data-act=assign]'); await m.waitForSelector('text=Suggested for you');
+    assert.ok(await m.locator('text=Do you know Kaviraja').count() > 0, 'the person with the named experience is chosen');
+    assert.ok(await m.locator('text=Financial and legal').count() > 0, 'the reason is given');
+    assert.equal(await m.evaluate(() => S.flow.matchNet), 0, 'still matched on the device, no request');
+    await m.click('[data-act=seeFit]'); await m.waitForSelector('.profile'); assert.ok(await m.locator('.profile').count() >= 5, 'everyone who fits is still available');
+    // no named concern: the person with the earliest free time among those who fit
+    await m.click('[data-act=backToQ]'); await m.check('input[name=q4][value=""]'); await m.click('[data-act=assign]'); await m.waitForSelector('text=Suggested for you');
+    const ok = await m.evaluate(() => { const f = S.flow, fit = OMBUDS.filter(o => o.langs.includes('en') && !o.exR.includes('eu')); const best = fit.map(o => [o, slotsFor(o)[0] || Infinity]).sort((a, b) => a[1] - b[1])[0][0]; return best.id === f.ombudsId; });
+    assert.ok(ok, 'the soonest-free fit is the one suggested');
+    await m.click('[data-act=conn][data-a=none]'); await m.waitForSelector('.slot');   // and the flow carries on as normal
+  });
+
   await test('a visitor books a conversation and gets a real ticket with a video link', async () => {
     await v.click('[data-act=choose] >> nth=0'); await v.click('[data-act=conn][data-a=none]');
     await v.click('.slot >> nth=0'); await v.check('input[name=tr][value=no]'); await v.click('[data-act=book]');

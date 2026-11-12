@@ -63,7 +63,7 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 7. **Live reports:** capacity dashboard, funnel review, annual report with suppression below five enforced in the query, safe report views (no ombuds_id, no exact dates), "what the report can never say".
 8. **Mentor and trainee tiers (optional, off by default)**, access matrix screen, quarterly access-review checklist, offboarding flow.
 9. **Onboarding additions:** photograph upload, three signed acknowledgements, mentor assignment (when tiers on), annual exclusion declaration; PM invitation email through the same mailer.
-10. **"Assign me an ombuds"** path (sponsor summary): auto-pick best fit with the soonest free time, with a "choose someone else" escape.
+10. ~~**"Assign me an ombuds"** path~~ **DONE 12 Nov (not yet deployed)**: "Choose someone for me" on the questions screen suggests the best fit (named experience first, then soonest free time), explains why, and offers "Not right? See everyone who fits". Original note:  (sponsor summary): auto-pick best fit with the soonest free time, with a "choose someone else" escape.
 11. **Test Google Meet, Google sign-in and email on the server** after the user's setup (clean up test bookings).
 12. **Copy alignment with spec part 5** (line-by-line pass), contact page addresses and auto-reply text for schedule@ and concerns@.
 13. **Full localisation:** every string externalised, five locales with the language in the URL, fonts for four scripts, text expansion, localised dates, email templates in five languages, consent-copy release gate, Russian walkthrough. Needs translations from the language owners.

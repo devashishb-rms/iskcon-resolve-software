@@ -80,9 +80,14 @@ function vQ(){const f=S.flow,q=f.q;return `<div class="stack-lg" style="max-widt
   <fieldset class="fs"><legend class="legend">Roughly, what kind of concern is it?</legend><p class="small muted">Pick the closest. This only changes the order people are shown in: nobody is hidden. We never ask what happened, and your choice is not saved with your booking.</p>
    <div class="choices" style="margin-top:.4rem">${[['','Prefer not to say']].concat(CATS.map((c,i)=>[String(i),c[0]])).map(([v,l])=>`<label class="choice"><input type="radio" name="q4" value="${v}" data-model="flow.q.concern" ${String(q.concern)===v?'checked':''}><span>${l}</span></label>`).join('')}</div></fieldset>
   <fieldset class="fs"><legend class="legend">Is this the first time you have spoken to an ombuds?</legend><div class="choices" style="margin-top:.4rem">${[['yes','Yes, the first time'],['no','No, I have before'],['','Prefer not to say']].map(([v,l])=>`<label class="choice"><input type="radio" name="q5" value="${v}" data-model="flow.q.first" ${q.first===v?'checked':''}><span>${l}</span></label>`).join('')}</div></fieldset></section>
- <div class="row"><button class="btn quiet" data-act="toDoor">${t('back')}</button><button class="btn primary" data-act="match">Show me the people who fit</button></div></div>`}
+ <div class="row"><button class="btn quiet" data-act="toDoor">${t('back')}</button><button class="btn primary" data-act="match">Show me the people who fit</button><button class="btn" data-act="assign">Choose someone for me</button></div>
+ <p class="small muted">“Choose someone for me” suggests one person: whoever fits what you asked for and is free soonest, with a little experience in your kind of concern first if you said. You can still pick someone else.</p></div>`}
 ACT.toDoor=()=>{S.flow.step='door';S.flow.err={};render()};
-ACT.match=()=>{const f=S.flow,q=f.q;f.err={};if(!q.region)f.err.region='Please choose the nearest region.';if(!q.gender)f.err.gender='Please choose one — “No preference” is a fine answer.';
+ACT.match=()=>doMatch(false);
+ACT.assign=()=>doMatch(true);
+/* The best fit among the people who match, who has a free time soonest. Experience first if the visitor named a kind of concern. Runs on the device. */
+function pickAssigned(list,c){const cs=list.map((o,i)=>({o,i,fit:fitsConcern(o,c)?1:0,t:slotsFor(o)[0]||Infinity})).filter(x=>x.t<Infinity);if(!cs.length)return null;cs.sort((a,b)=>b.fit-a.fit||a.t-b.t||a.i-b.i);return cs[0].o}
+function doMatch(assign){const f=S.flow,q=f.q;f.err={};f.assigned=false;if(!q.region)f.err.region='Please choose the nearest region.';if(!q.gender)f.err.gender='Please choose one — “No preference” is a fine answer.';
   if(Object.keys(f.err).length){render();return}
   const before=NET; // acceptance test 6: no request may leave the browser while matching
   f.list=OMBUDS.filter(o=>o.langs.includes(q.lang)&&!o.exR.includes(q.region)&&(q.gender==='np'||o.g===q.gender)).sort((a,b)=>S.rot.indexOf(a.id)-S.rot.indexOf(b.id));
@@ -90,7 +95,11 @@ ACT.match=()=>{const f=S.flow,q=f.q;f.err={};if(!q.region)f.err.region='Please c
   f.matchNet=NET-before;
   cnt('q_lang_'+q.lang);cnt('q_reg_'+q.region);cnt('q_gen_'+q.gender); // three independent counters, never the combination
   if(q.concern!=='')cnt('q_cat_'+q.concern);if(q.first)cnt('q_first_'+q.first);   // optional answers: each its own counter, never joined to anything else
-  stage('s_q');f.step='pick';render();window.scrollTo(0,0)};
+  stage('s_q');
+  const pick=assign?pickAssigned(f.list,q.concern):null;
+  if(pick){cnt('s_assign');f.ombudsId=pick.id;f.assigned=true;f.connShown=false;f.connection=null;stage('s_pick');f.step='conn'}else f.step='pick';
+  render();window.scrollTo(0,0)}
+ACT.seeFit=()=>{const f=S.flow;f.assigned=false;f.step='pick';render();window.scrollTo(0,0)};
 
 /* Suggested order: people with experience in the chosen kind of concern first. A stable sort, so the rotating order still decides among equals. Never filters. */
 const fitsConcern=(o,c)=>c!==''&&c!=null&&(o.expCats||[]).includes(+c);
@@ -103,11 +112,12 @@ function vPick(){const f=S.flow,list=f.list,c=f.door==='narrow'?f.q.concern:'',n
   <div class="row"><button class="btn quiet" data-act="${f.door==='narrow'?'backToQ':'toDoor'}">${t('back')}</button></div></div>`}
 ACT.backToQ=()=>{S.flow.step='q';render()};
 ACT.showAll=()=>{const f=S.flow;f.list=S.rot.map(id=>OM[id]).filter(isLive);f.matchNet=null;render()};
-ACT.choose=a=>{const f=S.flow;f.ombudsId=a.dataset.id;f.connShown=false;f.connection=null;stage('s_pick');f.step='conn';render();window.scrollTo(0,0)};
+ACT.choose=a=>{const f=S.flow;f.assigned=false;f.ombudsId=a.dataset.id;f.connShown=false;f.connection=null;stage('s_pick');f.step='conn';render();window.scrollTo(0,0)};
 
 function vConn(){const f=S.flow,o=OM[f.ombudsId];
+  const nx=f.assigned?slotsFor(o)[0]:null,why=f.assigned?`<div class="callout ok"><b class="t">Suggested for you</b>${esc(o.name)} fits what you asked for${fitsConcern(o,f.q.concern)?`, has listed experience with “${esc(CATS[+f.q.concern][0])}”,`:''} and is free ${nx?'from '+esc(fmtL(nx,loc(),{weekday:'long',day:'numeric',month:'long'})):'soon'}, sooner than most of the people who fit. <div class="row" style="margin-top:.6rem"><button class="btn sm" data-act="seeFit">Not right? See everyone who fits</button></div></div>`:'';
   const alts=f.connShown?(f.list.length>1?f.list:OMBUDS).filter(x=>x.id!==o.id&&x.langs.includes(f.q.lang)&&!x.exR.includes(f.q.region)).slice(0,2):[];
-  return `<div class="stack-lg" style="max-width:700px"><h1>Do you know ${esc(o.name)}?</h1>
+  return `<div class="stack-lg" style="max-width:700px">${why}<h1>Do you know ${esc(o.name)}?</h1>
   <p>Not whether you have heard of them — whether you have a real connection. A shared temple, a spiritual family, a working relationship.</p>
   <p>It is not a rule, and you can go ahead either way. But a connection can make a confidential conversation harder for both of you, and it is easier to notice now than halfway through.</p>
   <div class="row"><button class="btn" data-act="conn" data-a="none">No connection</button><button class="btn" data-act="conn" data-a="some">Some connection</button><button class="btn" data-act="conn" data-a="rather">I would rather not say</button></div>
