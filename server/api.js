@@ -132,7 +132,8 @@ function createApi(db, opts = {}) {
     const u = staffById(s.staff_id); return u && u.status !== 'closed' ? u : null;
   }
   function requireUser(req) { const u = sessionUser(req); if (!u) throw new HttpError(401, 'Please sign in.', 'auth'); return u; }
-  const privateProfile = u => ({ id: u.id, email: u.email, role: u.role, name: u.name || u.invitedName, tz: u.tz, off: u.off, status: u.status, limit: u.limit, langs: u.langs, g: u.g, reg: u.reg, sentBack: u.sentBack, hasPending: !!u.pending });
+  const privateProfile = u => ({ id: u.id, email: u.email, role: u.role, name: u.name || u.invitedName, tz: u.tz, off: u.off, status: u.status, limit: u.limit, langs: u.langs, g: u.g, reg: u.reg, sentBack: u.sentBack, hasPending: !!u.pending,
+    acksNeeded: u.role === 'ombuds' && !u.acksAt, exclDeclared: u.exclDeclared || null, exclDue: u.role === 'ombuds' && (!u.exclDeclared || Date.now() - u.exclDeclared > 335 * A.DAY) });
 
   /* ---------- the routes ---------- */
   const R = {};
@@ -142,7 +143,8 @@ function createApi(db, opts = {}) {
 
   route('GET', '/api/panel', () => {
     const rows = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
-    return { ombuds: rows.map(o => Object.assign(D.publicOmbuds(o), { slots: slotsOf(o) })), now: Date.now() };
+    const ph = Object.fromEntries(q('SELECT staff_id, updated FROM photos WHERE data IS NOT NULL').all().map(x => [x.staff_id, x.updated]));
+    return { ombuds: rows.map(o => Object.assign(D.publicOmbuds(o), { slots: slotsOf(o), photo: ph[o.id] || 0 })), now: Date.now() };
   });
 
   route('POST', '/api/counters', (req, body, ctx) => {
@@ -334,7 +336,13 @@ function createApi(db, opts = {}) {
     const limit = PR.LIMITS.includes(+b.limit) ? +b.limit : 3; return { tpl, ovr, limit }; }
   const hasHours = tpl => Object.values(tpl).some(ws => ws.length);
 
-  route('POST', '/api/admin/invite', (req, b) => {
+  /* If email is set up, the invitation can be sent from here. Otherwise the Project Manager copies the private link. */
+  async function emailInvite(req, ctx, to, name, tk) {
+    if (!mailer) return false;
+    try { await mailer.send({ to, subject: 'Your ISKCON Resolve ombuds profile', text: `Dear ${name},\n\nPlease tell us about yourself and when you are free. It takes about ten minutes, and works on a phone.\n\n${originOf(req, ctx)}/#join/${tk}\n\nThe link is private to you. It works for ${INVITE_DAYS} days.\n\nISKCON Resolve\n` }); return true; }
+    catch (e) { console.error('[invite mail]', e.message); return false; }
+  }
+  route('POST', '/api/admin/invite', async (req, b, ctx) => {
     const u = requireAdmin(req);
     const name = String(b.name || '').trim(), email = String(b.email || '').trim().toLowerCase();
     if (name.length < 2 || name.length > 80) throw bad('Please enter the name to greet them by.');
@@ -343,41 +351,50 @@ function createApi(db, opts = {}) {
     const id = 'u' + crypto.randomBytes(4).toString('hex'), tk = newToken();
     q(`INSERT INTO staff(id,email,role,status,invited_name,name,created,invite_hash,invite_exp,langs,g,reg,utc_off,tz,limit_m) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, email, 'ombuds', 'invited', name, name, Date.now(), D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, '[]', '', '', 0, 'UTC+0', 3);
-    return { id, token: tk, days: INVITE_DAYS };
+    return { id, token: tk, days: INVITE_DAYS, emailed: b.send ? await emailInvite(req, ctx, email, name, tk) : false, mail: !!mailer };
   });
-  route('POST', '/api/admin/reinvite', (req, b) => {
+  route('POST', '/api/admin/reinvite', async (req, b, ctx) => {
     requireAdmin(req); const r = rowById(b.id);
     if (!r || r.status !== 'invited') throw bad('Only people who have not yet submitted can be re-invited.');
     const tk = newToken(); q('UPDATE staff SET invite_hash=?, invite_exp=? WHERE id=?').run(D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, r.id);
-    return { id: r.id, token: tk, days: INVITE_DAYS };
+    return { id: r.id, token: tk, days: INVITE_DAYS, emailed: b.send ? await emailInvite(req, ctx, r.email, r.invited_name || r.name, tk) : false, mail: !!mailer };
   });
 
   function adminRow(r) {
     const o = D.toOmbuds(r), cur = PR.formOf(o, ref), complete = !PR.cleanDetails(cur, ref).problems;
-    const proposed = o.pending || null;
+    const proposed = o.pending || null, ph = q('SELECT (data IS NOT NULL) h, (new_data IS NOT NULL) n FROM photos WHERE staff_id=?').get(r.id) || {};
+    const changed = proposed ? PR.diff(cur, proposed) : []; if (ph.n && o.status === 'live') changed.push('photo');
     return { id: o.id, email: o.email, role: o.role, status: o.status, sample: o.sample, sentBack: o.sentBack, name: o.name, legal: o.legalName, hasLogin: !!r.pass || !!r.google_sub,
       langs: o.langs, reg: o.reg, tz: o.tz, seva: o.seva, temple: o.temple, city: o.city, limit: o.limit, complete, invitedName: o.invitedName, submitted: o.submitted,
+      acksAt: o.acksAt, exclDeclared: o.exclDeclared, hasPhoto: !!ph.h, photoPending: !!ph.n,
       invitePending: !!r.invite_hash, inviteExpired: !!r.invite_hash && r.invite_exp < Date.now(),
       nextSlot: o.status === 'live' ? (slotsOf(o)[0] || null) : null, slotCount: o.status === 'live' ? slotsOf(o).length : 0,
-      review: o.status === 'pending' ? { current: null, proposed: cur, changed: Object.keys(cur) } : proposed ? { current: cur, proposed, changed: PR.diff(cur, proposed) } : null };
+      review: o.status === 'pending' ? { current: null, proposed: cur, changed: [...Object.keys(cur), ...(ph.h ? ['photo'] : [])] } : (proposed || (ph.n && o.status === 'live')) ? { current: cur, proposed: proposed || cur, changed } : null };
   }
   route('GET', '/api/admin/ombuds', req => { requireAdmin(req);
     const rows = q("SELECT * FROM staff WHERE role='ombuds' ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'invited' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, name").all();
-    return { ombuds: rows.map(adminRow), reasons: SEND_BACK_REASONS, google: G.configured() }; });
+    return { ombuds: rows.map(adminRow), reasons: SEND_BACK_REASONS, google: G.configured(), mail: !!mailer }; });
 
+  const photoNew = id => q('SELECT 1 x FROM photos WHERE staff_id=? AND new_data IS NOT NULL').get(id);
   route('POST', '/api/admin/approve', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r) throw bad('Not found.');
     const o = D.toOmbuds(r);
     if (r.status === 'pending') { q("UPDATE staff SET status='live', sent_back=NULL, pending=NULL, draft=NULL WHERE id=?").run(r.id); }
-    else if (r.status === 'live' && o.pending) {
-      const c = PR.applyColumns(o.pending, ref), keys = Object.keys(c);
-      q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, pending=NULL, sent_back=NULL, draft=NULL WHERE id=?`).run(...keys.map(k => c[k]), r.id);
+    else if (r.status === 'live' && (o.pending || photoNew(r.id))) {
+      if (o.pending) {
+        const c = PR.applyColumns(o.pending, ref), keys = Object.keys(c);
+        q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, pending=NULL, sent_back=NULL, draft=NULL WHERE id=?`).run(...keys.map(k => c[k]), r.id);
+      }
+      q('UPDATE photos SET mime=new_mime, data=new_data, updated=new_updated, new_mime=NULL, new_data=NULL, new_updated=NULL WHERE staff_id=? AND new_data IS NOT NULL').run(r.id);
     } else throw bad('There is nothing waiting for approval.');
     return { ok: true }; });
   route('POST', '/api/admin/sendback', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r) throw bad('Not found.');
     if (!SEND_BACK_REASONS.includes(b.reason)) throw bad('Please choose a reason from the list.');
     const o = D.toOmbuds(r);
     if (r.status === 'pending') q("UPDATE staff SET status='invited', sent_back=? WHERE id=?").run(b.reason, r.id);
-    else if (r.status === 'live' && o.pending) q('UPDATE staff SET draft=?, pending=NULL, sent_back=? WHERE id=?').run(JSON.stringify(o.pending), b.reason, r.id);
+    else if (r.status === 'live' && (o.pending || photoNew(r.id))) {
+      if (o.pending) q('UPDATE staff SET draft=?, pending=NULL, sent_back=? WHERE id=?').run(JSON.stringify(o.pending), b.reason, r.id); else q('UPDATE staff SET sent_back=? WHERE id=?').run(b.reason, r.id);
+      q('UPDATE photos SET new_mime=NULL, new_data=NULL, new_updated=NULL WHERE staff_id=?').run(r.id);
+    }
     else throw bad('There is nothing waiting for approval.');
     return { ok: true }; });
   route('POST', '/api/admin/pause', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r || r.status !== 'live') throw bad('Only a live ombuds can be paused.'); q("UPDATE staff SET status='paused' WHERE id=?").run(r.id); return { ok: true }; });
@@ -401,17 +418,18 @@ function createApi(db, opts = {}) {
   route('POST', '/api/join/get', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
     const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used. Ask the Project Manager for a new one.', 'invite');
     const o = D.toOmbuds(r), d = r.draft ? P2(r.draft) : null;
-    return { name: o.invitedName, email: o.email, sentBack: o.sentBack, google: G.configured(),
+    return { name: o.invitedName, email: o.email, sentBack: o.sentBack, google: G.configured(), hasPhoto: !!q('SELECT 1 x FROM photos WHERE staff_id=? AND data IS NOT NULL').get(r.id), acks: !!(d && d.acks),
       form: d && d.form ? d.form : (o.name && o.legalName ? PR.formOf(o, ref) : blankForm(o.invitedName)), avail: d && d.avail ? d.avail : (hasHours(o.tpl) ? availOf(o) : { tpl: {}, ovr: {}, limit: 3 }) }; });
   const P2 = s => { try { return JSON.parse(s); } catch (e) { return null; } };
   route('POST', '/api/join/save', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
     const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
     const c = PR.cleanDetails(b.form, ref, true); let avail = { tpl: {}, ovr: {}, limit: 3 }; try { avail = cleanAvail(b.avail || {}); } catch (e) { /* keep an unfinished schedule as empty */ }
-    q('UPDATE staff SET draft=? WHERE id=?').run(JSON.stringify({ form: c.value, avail }), r.id); return { ok: true }; });
+    q('UPDATE staff SET draft=? WHERE id=?').run(JSON.stringify({ form: c.value, avail, acks: b.acks === true }), r.id); return { ok: true }; });
   function finalizeJoin(r, form, avail, passHash, googleSub, ctx) {
     const cols = PR.applyColumns(form, ref), keys = Object.keys(cols);
     q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, tpl=?, ovr=?, limit_m=?, pass=COALESCE(?,pass), google_sub=COALESCE(?,google_sub), status='pending', sent_back=NULL, draft=NULL, pending=NULL, submitted=?, invite_hash=NULL, invite_exp=NULL WHERE id=?`)
       .run(...keys.map(k => cols[k]), JSON.stringify(avail.tpl), JSON.stringify(avail.ovr), avail.limit, passHash, googleSub, Date.now(), r.id);
+    q('UPDATE staff SET acks_at=?, excl_declared=? WHERE id=?').run(Date.now(), Date.now(), r.id);   // the acknowledgements were ticked, and the exclusions confirmed, in this same sitting
     startSession(r.id, ctx);
   }
   route('POST', '/api/join/submit', (req, b, ctx) => { limit('join:' + ctx.ip, 20, 60e3);
@@ -419,7 +437,39 @@ function createApi(db, opts = {}) {
     const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
     const avail = cleanAvail(b.avail || {}); if (!hasHours(avail.tpl)) { const e = new HttpError(422, 'Please open at least one window of time in your usual week.', 'incomplete'); e.problems = { avail: 'Please open at least one window of time in your usual week.' }; throw e; }
     const pw = String(b.password || ''); if (pw.length < 10) { const e = new HttpError(422, 'Please choose a password of at least 10 characters.', 'incomplete'); e.problems = { password: 'Please choose a password of at least 10 characters.' }; throw e; }
+    if (!(Array.isArray(b.acks) && b.acks.length === 3 && b.acks.every(x => x === true))) { const e = new HttpError(422, 'Please read and tick all three acknowledgements.', 'incomplete'); e.problems = { acks: 'Please read and tick all three acknowledgements.' }; throw e; }
     finalizeJoin(r, c.value, avail, D.hashPassword(pw), null, ctx); return { ok: true }; });
+
+  /* --- photographs: JPEG, PNG or WebP, up to 400 KB (the page shrinks it first). Visitors see it only for a live ombuds; changes by a live ombuds wait for approval. --- */
+  const sniff = buf => (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) ? 'image/jpeg' : (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))) ? 'image/png' : (buf.length > 12 && buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP') ? 'image/webp' : null;
+  function cleanPhoto(b) {
+    const raw = String(b.data || ''); if (raw.length > 600000) throw bad('That photograph is too large. Please choose a smaller one.');
+    const buf = Buffer.from(raw, 'base64'); if (buf.length < 200) throw bad('That does not look like a photograph.'); if (buf.length > 400 * 1024) throw bad('That photograph is too large. Please choose a smaller one.');
+    const mime = sniff(buf); if (!mime) throw bad('Please use a JPEG, PNG or WebP photograph.'); return { mime, buf };
+  }
+  const putPhoto = (id, p, pending) => pending
+    ? q('INSERT INTO photos(staff_id,new_mime,new_data,new_updated) VALUES(?,?,?,?) ON CONFLICT(staff_id) DO UPDATE SET new_mime=excluded.new_mime,new_data=excluded.new_data,new_updated=excluded.new_updated').run(id, p.mime, p.buf, Date.now())
+    : q('INSERT INTO photos(staff_id,mime,data,updated) VALUES(?,?,?,?) ON CONFLICT(staff_id) DO UPDATE SET mime=excluded.mime,data=excluded.data,updated=excluded.updated').run(id, p.mime, p.buf, Date.now());
+  route('POST', '/api/join/photo', (req, b, ctx) => { limit('join:' + ctx.ip, 20, 60e3);
+    const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
+    putPhoto(r.id, cleanPhoto(b), false); return { ok: true }; });
+  route('POST', '/api/me/photo', (req, b) => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This page is for ombuds.');
+    const live = u.status === 'live'; putPhoto(u.id, cleanPhoto(b), live); return { ok: true, pending: live }; });
+  route('POST', '/api/me/photo/remove', req => { const u = requireUser(req);
+    if (u.status === 'live') q('UPDATE photos SET new_mime=NULL, new_data=NULL, new_updated=NULL WHERE staff_id=?').run(u.id); else q('DELETE FROM photos WHERE staff_id=?').run(u.id);
+    return { ok: true }; });
+  const photoOut = (row, which, cache) => { const d = which === 'new' ? row && row.new_data : row && row.data; if (!d) throw new HttpError(404, 'No photograph.'); return { __binary: { mime: which === 'new' ? row.new_mime : row.mime, data: Buffer.from(d), cache } }; };
+  route('GET', '/api/photo', req => { const id = new URL(req.url, 'http://x').searchParams.get('id') || '', o = liveOmbuds(id); if (!o) throw new HttpError(404, 'No photograph.');
+    return photoOut(q('SELECT * FROM photos WHERE staff_id=?').get(id), 'cur', 'public, max-age=86400'); });   // addresses carry ?v=<time>, so a new photograph is a new address
+  route('GET', '/api/me/photo', req => { const u = requireUser(req), which = new URL(req.url, 'http://x').searchParams.get('which') === 'new' ? 'new' : 'cur'; return photoOut(q('SELECT * FROM photos WHERE staff_id=?').get(u.id), which, 'private, no-store'); });
+  route('GET', '/api/admin/photo', req => { requireAdmin(req); const sp = new URL(req.url, 'http://x').searchParams; return photoOut(q('SELECT * FROM photos WHERE staff_id=?').get(sp.get('id') || ''), sp.get('which') === 'new' ? 'new' : 'cur', 'private, no-store'); });
+
+  /* --- the three acknowledgements (spec 1.8), and the yearly confirmation of exclusions (spec 4.7) --- */
+  route('POST', '/api/me/acks', (req, b) => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This is for ombuds.');
+    if (!(Array.isArray(b.acks) && b.acks.length === 3 && b.acks.every(x => x === true))) throw bad('Please read and tick all three acknowledgements.');
+    q('UPDATE staff SET acks_at=? WHERE id=?').run(Date.now(), u.id); return { ok: true }; });
+  route('POST', '/api/me/declare-exclusions', req => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This is for ombuds.');
+    q('UPDATE staff SET excl_declared=? WHERE id=?').run(Date.now(), u.id); return { ok: true, at: Date.now() }; });
 
   /* --- Google --- */
   route('GET', '/api/auth/config', () => ({ google: G.configured(), mail: !!mailer, survey: settings.get('survey_variant'), mentorTiers: settings.get('mentor_tiers') === 'on' }));
@@ -440,6 +490,7 @@ function createApi(db, opts = {}) {
       if (r.email !== g.email) return joinErr(`That Google account is ${g.email}. The invitation was sent to a different address, so please use the Google account it was sent to, or a password.`, invite);
       const d = P2(r.draft || 'null') || {}, c = PR.cleanDetails(d.form, ref);
       if (c.problems || !d.avail || !hasHours(d.avail.tpl || {})) return joinErr('Please finish your details and your usual week first, then continue with Google.', invite);
+      if (!d.acks) return joinErr('Please tick the three acknowledgements first, then continue with Google.', invite);
       finalizeJoin(r, c.value, cleanAvail(d.avail), null, g.sub, ctx); return { __redirect: '/#me' };
     }
     const row = q('SELECT * FROM staff WHERE email=?').get(g.email);
@@ -450,7 +501,8 @@ function createApi(db, opts = {}) {
   /* --- the ombuds' own profile page: edit any time --- */
   route('GET', '/api/me/profile', req => { const u = requireUser(req);
     const cur = PR.formOf(u, ref), draft = u.pending || (P2(q('SELECT draft FROM staff WHERE id=?').get(u.id).draft || 'null') || {}).form || null;
-    return { form: draft || cur, live: cur, status: u.status, pending: !!u.pending, changed: u.pending ? PR.diff(cur, u.pending) : [], sentBack: u.sentBack, limit: u.limit }; });
+    const ph = q('SELECT updated, new_updated, (data IS NOT NULL) h, (new_data IS NOT NULL) n FROM photos WHERE staff_id=?').get(u.id) || {};
+    return { photo: { cur: !!ph.h, pending: !!ph.n, v: ph.new_updated || ph.updated || 0 }, form: draft || cur, live: cur, status: u.status, pending: !!u.pending, changed: u.pending ? PR.diff(cur, u.pending) : [], sentBack: u.sentBack, limit: u.limit }; });
   route('PUT', '/api/me/profile', (req, b) => { const u = requireUser(req);
     if (u.role !== 'ombuds') throw bad('This page is for ombuds.');
     const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
@@ -474,17 +526,17 @@ function createApi(db, opts = {}) {
     let body = {};
     if (req.method === 'POST' || req.method === 'PUT') {
       if (!/^application\/json/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'JSON only.');
-      body = await readJson(req);
+      body = await readJson(req, /\/photo$/.test(url.pathname) ? 700 * 1024 : 64 * 1024);
     }
     return fn(req, body, ctx, res);
   }
   return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer, settings };
 }
 
-function readJson(req) {
+function readJson(req, max = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let n = 0; const chunks = [];
-    req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpError(413, 'Too large.')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { n += c.length; if (n > max) { reject(new HttpError(413, 'Too large.')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(bad('That was not valid JSON.')); } });
     req.on('error', reject);
   });

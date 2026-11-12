@@ -254,3 +254,6 @@ input[type=time],input[type=date]{width:auto}
 @media (max-width:700px){.joinw .stepsbar li:not(.on) .stepl{display:none}.joinw .stepsbar li{padding:.2rem .6rem}}
 @media (max-width:560px){.langgrid{grid-template-columns:1fr}.langgrid select{max-width:none}}
 .scroll{overflow-x:auto}
+
+/* photographs */
+img.avatar{object-fit:cover;display:block;background:var(--surface2)}

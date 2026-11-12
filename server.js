@@ -49,6 +49,7 @@ function createServer(opts = {}) {
       const base = { ...HEADERS, 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
       try {
         const out = await api.handle(req, res, ctx);
+        if (out && out.__binary) { const bn = out.__binary; res.writeHead(200, { ...HEADERS, 'Content-Type': bn.mime, 'Content-Length': bn.data.length, 'Cache-Control': bn.cache || 'private, no-store', ...(cookies.length ? { 'Set-Cookie': cookies } : {}) }); return res.end(bn.data); }
         if (out && out.__redirect) { res.writeHead(302, { ...HEADERS, 'Cache-Control': 'no-store', Location: out.__redirect, ...(cookies.length ? { 'Set-Cookie': cookies } : {}) }); return res.end(); }
         res.writeHead(200, cookies.length ? { ...base, 'Set-Cookie': cookies } : base);
         return res.end(JSON.stringify(out));

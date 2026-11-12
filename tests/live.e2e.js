@@ -6,6 +6,15 @@ const assert = require('assert');
 const { chromium } = require('playwright');
 const { createServer } = require('../server.js');
 const D = require('../server/db');
+function pngBuffer() {
+  const zlib = require('zlib'), W = 64, H = 64, raw = Buffer.alloc((W * 3 + 1) * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W * 3; x++) raw[y * (W * 3 + 1) + 1 + x] = (x * 7 + y * 13 + ((x * y) % 251)) & 255;
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
 
 let passed = 0, failed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ ' + name); } catch (e) { failed++; console.log('  ✘ ' + name + '\n      ' + String(e && e.message || e).split('\n').slice(0, 3).join('\n      ')); } }
@@ -143,8 +152,10 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
   await test('the Project Manager signs in and creates an invitation', async () => {
     await admin.goto(base + '#signin'); await admin.fill('#si-email', 'pm@example.org'); await admin.fill('#si-pw', 'project manager pass'); await admin.click('button[type=submit]');
     await admin.waitForURL(/#me/); await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding');
-    await admin.click('#adt-invite'); await admin.fill('#iv-n', 'Gopāla Dāsa'); await admin.fill('#iv-e', 'gopal@example.org'); await admin.click('button[type=submit]');
+    await admin.click('#adt-invite'); await admin.fill('#iv-n', 'Gopāla Dāsa'); await admin.fill('#iv-e', 'gopal@example.org'); await admin.check('input[name=send]'); await admin.click('button[type=submit]');
     await admin.waitForSelector('#ivlink'); inviteLink = await admin.inputValue('#ivlink'); assert.match(inviteLink, /#join\/[\w-]{20,}/);
+    await admin.waitForSelector('text=Emailed to gopal@example.org');
+    const im = sentMail.find(m => m.subject === 'Your ISKCON Resolve ombuds profile'); assert.ok(im && im.to === 'gopal@example.org' && im.text.includes(inviteLink.split('#')[1]), 'the invitation was emailed with the same private link');
   });
 
   await test('Options tab: the survey and mentor switches are listed; choices not built yet are shown but disabled', async () => {
@@ -161,6 +172,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
   const o = await newPage(390, 800);
   await test('the invited ombuds completes the wizard on a phone-sized screen and submits', async () => {
     await o.goto(inviteLink); await o.waitForSelector('text=Welcome, Gopāla');
+    await o.setInputFiles('#photo-jn', { name: 'me.png', mimeType: 'image/png', buffer: pngBuffer() }); await o.waitForSelector('text=Choose a different photograph');
     await o.click('[data-act=jnNext]'); await o.waitForSelector('text=legal name is needed');           // incomplete: friendly message, not a crash
     await o.fill('#f-jn-legal', 'Gopal Menon'); await o.check('input[data-f=g][value=m]'); await o.selectOption('#f-jn-reg', 'inS'); await o.selectOption('#f-jn-tz', 'UTC+5:30');
     await o.click('[data-act=jnNext]'); await o.waitForSelector('text=could I help someone who is crying');
@@ -176,7 +188,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await o.check('[data-act=avToggle][data-key="t:1"]'); await o.check('[data-act=avToggle][data-key="t:3"]'); await o.click('[data-act=jnNext]');
     await o.waitForSelector('text=Create your account');
     assert.ok(await o.locator('text=Held for the Project Manager only').count() > 0);
-    await o.click('[data-act=jnSubmit]'); await o.waitForSelector('text=Password');                                  // password missing -> message
+    await o.click('[data-act=jnSubmit]'); await o.waitForSelector('text=Password'); await o.waitForSelector('text=tick all three acknowledgements');   // password and acknowledgements missing -> messages
+    await o.check('input[data-ack="0"]'); await o.check('input[data-ack="1"]'); await o.check('input[data-ack="2"]');
     await o.fill('#jn-pw', 'a long enough password'); await o.click('[data-act=jnSubmit]'); await o.waitForSelector('text=Waiting for approval');
     assert.equal(await o.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390px');
   });
@@ -185,19 +198,33 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     const before = await (await fetch(base + 'api/panel')).json(); assert.ok(!before.ombuds.some(x => x.name === 'Gopāla Dāsa'));
     await admin.goto(base + '#admin'); await admin.reload(); await admin.waitForSelector('text=New ombuds, first submission');
     assert.ok(await admin.locator('text=Gopal Menon').count() > 0);
+    assert.ok(await admin.locator('text=Photograph').count() > 0 && await admin.locator('text=acknowledgements signed').count() > 0, 'the review shows the photograph and the signed acknowledgements');
     await admin.click('[data-act=adApprove]'); await admin.waitForSelector('text=It is live now.');
     const after = await (await fetch(base + 'api/panel')).json(); const g = after.ombuds.find(x => x.name === 'Gopāla Dāsa');
-    assert.ok(g && g.slots.length > 0); assert.ok(!JSON.stringify(g).includes('Menon'));
+    assert.ok(g && g.slots.length > 0); assert.ok(!JSON.stringify(g).includes('Menon')); assert.ok(g.photo > 0, 'the photograph reaches visitors once approved');
+    assert.equal((await fetch(base + 'api/photo?id=' + g.id)).status, 200);
   });
 
   await test('the ombuds edits their profile (waits for approval) and schedule (applies at once), including one particular date', async () => {
     await o.goto(base + '#me'); await o.waitForSelector('text=Welcome, Gopāla');
     await o.click('#tab-prof'); await o.waitForSelector('text=Preview: what a visitor reads');
+    await o.setInputFiles('#photo-pf', { name: 'new.png', mimeType: 'image/png', buffer: pngBuffer() }); await o.waitForSelector('text=Photograph saved. Waiting for the Project Manager');
     await o.fill('#f-pf-bio', 'A newer introduction, long enough to pass, and written in my own words.'); await o.click('[data-act=pfSave]'); await o.waitForSelector('text=Waiting for the Project Manager').catch(async e => { throw new Error(e.message.split('\n')[0] + ' | bar: ' + (await o.locator('#pf-bar').innerText()) + ' | callout: ' + (await o.locator('.callout.bad').allInnerTexts()).join(' / ')); });
     await o.click('#tab-sched'); await o.waitForSelector('text=Coming weeks');
     await o.click('[data-act=dayOff] >> nth=0'); await o.waitForSelector('text=Day off'); await o.click('[data-act=avSave]'); await o.waitForSelector('text=Saved.');
     const row = server.db.prepare("SELECT ovr FROM staff WHERE email='gopal@example.org'").get(); assert.ok(Object.keys(JSON.parse(row.ovr)).length === 1);
     const pub = await (await fetch(base + 'api/panel')).json(); assert.ok(pub.ombuds.find(x => x.name === 'Gopāla Dāsa').bio.startsWith('I taught'), 'visitors still see the approved text');
+  });
+
+  await test('workspace banners: sign the acknowledgements, and confirm the exclusions for the year', async () => {
+    server.db.prepare("UPDATE staff SET acks_at=NULL, excl_declared=? WHERE email='gopal@example.org'").run(Date.now() - 400 * 86400e3);
+    await o.goto(base + '#me'); await o.reload(); await o.waitForSelector('text=Please sign the three acknowledgements');
+    await o.click('[data-act=wsSign]'); await o.waitForSelector('text=tick all three');
+    for (const i of [0, 1, 2]) await o.check(`input[data-ack="${i}"][data-ackcx="ws"]`);
+    await o.click('[data-act=wsSign]'); await o.waitForSelector('text=Please sign the three acknowledgements', { state: 'detached' });
+    await o.waitForSelector('text=Time for your yearly confirmation'); assert.ok(await o.locator('text=You speak with anyone').count() > 0, 'the current exclusions are listed');
+    await o.click('[data-act=wsDeclare]'); await o.waitForSelector('text=Time for your yearly confirmation', { state: 'detached' });
+    assert.ok(server.db.prepare("SELECT acks_at, excl_declared FROM staff WHERE email='gopal@example.org'").get().acks_at > 0);
   });
 
   await test('the new ombuds can be booked by a visitor, and sees the booking as numbers only', async () => {

@@ -188,7 +188,7 @@ const SIGNIN_ERR={noaccount:'That Google account does not have an account here. 
 const meTabs=[['conv','Conversations'],['sched','Schedule'],['prof','Profile'],['acct','Account']];
 function meLive(){const u=LV.me;
   return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name||'').split(' ')[0]||'')}</h1><p class="muted">${u.role==='ombuds'?'Your conversations, and when you are free.':'You are signed in as '+esc(u.role)+'.'}</p></div>
-  ${u.role!=='ombuds'?`<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>`:statusBanner(u)}
+  ${u.role!=='ombuds'?`<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>`:statusBanner(u)+workBanners(u)}
   ${u.role==='ombuds'?`<div class="tabs" role="tablist" aria-label="Workspace">${meTabs.map(([k,t])=>`<button role="tab" id="tab-${k}" aria-selected="${LV.mt===k}" class="${LV.mt===k?'on':''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>`:''}
   <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${u.role!=='ombuds'?acctTab():LV.mt==='conv'?convTab():LV.mt==='sched'?scheduleTab():LV.mt==='prof'?profileTab():acctTab()}</div></div>`}
 ACT.lvTab=a=>{LV.mt=a.dataset.t;LV.focusId='tab-'+a.dataset.t;render()};

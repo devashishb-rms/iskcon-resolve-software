@@ -194,7 +194,9 @@ test('onboarding: only the Project Manager can invite; the link is single-use; d
   assert.equal((await call('POST', '/api/join/save', { token: tk, form: { name: 'Gopāla Dāsa', bio: 'half' }, avail: goodAvail })).status, 200);
   assert.equal((await call('POST', '/api/join/get', { token: tk })).body.form.bio, 'half');
   // submit
-  const sub = await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: goodAvail, password: 'a long enough password' });
+  const noAcks = await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: goodAvail, password: 'a long enough password', acks: [true, true, false] });
+  assert.equal(noAcks.status, 422); assert.ok(noAcks.body.problems.acks, 'all three acknowledgements are required');
+  const sub = await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: goodAvail, password: 'a long enough password', acks: [true, true, true] });
   assert.equal(sub.status, 200);
   assert.equal((await call('POST', '/api/join/get', { token: tk })).status, 404, 'link is single-use');
   // not on the visitor panel until approved
@@ -361,4 +363,70 @@ test('options: defaults, admin-only, unbuilt choices refused, changes persist an
   // the setting machinery itself: an available choice is stored and read back
   const st = server.api.settings; st.set('survey_variant', 'ten');
   assert.equal(db.prepare("SELECT v FROM settings WHERE k='survey_variant'").get().v, 'ten');
+});
+
+
+/* ---------------- onboarding additions: photograph, acknowledgements, yearly declaration, invitation email ---------------- */
+// a small valid PNG (64x64, noisy so it is over 200 bytes)
+function pngBase64() {
+  const zlib = require('zlib'), W = 64, H = 64, raw = Buffer.alloc((W * 3 + 1) * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W * 3; x++) raw[y * (W * 3 + 1) + 1 + x] = (x * 7 + y * 13 + ((x * y) % 251)) & 255;
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]).toString('base64');
+}
+test('photograph: only real images, hidden until live, a live ombuds\' new photo waits for approval and is promoted on approve', async () => {
+  const id = globalThis.__gopal, png = pngBase64();
+  assert.equal((await call('POST', '/api/me/photo', { data: png })).status, 401, 'needs a session');
+  assert.equal((await as('omb', 'POST', '/api/me/photo', { data: Buffer.from('not an image at all '.repeat(20)).toString('base64') })).status, 400);
+  // gopal is live from the earlier tests: the first upload goes to "pending"
+  const up = await as('omb', 'POST', '/api/me/photo', { data: png }); assert.equal(up.body.pending, true);
+  assert.equal((await fetch(base + '/api/photo?id=' + id)).status, 404, 'visitors see nothing until approved');
+  const rv = (await as('admin', 'GET', '/api/admin/ombuds')).body.ombuds.find(x => x.id === id);
+  assert.ok(rv.photoPending && rv.review.changed.includes('photo'));
+  const adminImg = await fetch(base + '/api/admin/photo?id=' + id + '&which=new', { headers: { Cookie: adminCookie } });
+  assert.equal(adminImg.status, 200); assert.equal(adminImg.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(base + '/api/admin/photo?id=' + id + '&which=new')).status, 401, 'admin only');
+  assert.equal((await as('admin', 'POST', '/api/admin/approve', { id })).status, 200);
+  const pub = await fetch(base + '/api/photo?id=' + id); assert.equal(pub.status, 200); assert.equal(pub.headers.get('content-type'), 'image/png');
+  assert.match(pub.headers.get('cache-control'), /public/);
+  assert.ok((await panel()).find(x => x.id === id).photo > 0, 'panel carries the photo version for cache-busting');
+  // too large
+  assert.equal((await as('omb', 'POST', '/api/me/photo', { data: Buffer.alloc(500 * 1024, 1).toString('base64') })).status, 400);
+  // a second photo, sent back by the Project Manager: the old one stays
+  await as('omb', 'POST', '/api/me/photo', { data: png });
+  assert.equal((await as('admin', 'POST', '/api/admin/sendback', { id, reason: 'Please check your languages and levels' })).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM photos WHERE staff_id=? AND new_data IS NOT NULL').get(id).n, 0);
+  assert.equal((await fetch(base + '/api/photo?id=' + id)).status, 200);
+});
+
+test('acknowledgements and the yearly exclusions declaration', async () => {
+  const id = globalThis.__gopal;
+  let me = (await as('omb', 'GET', '/api/me')).body.user;
+  assert.equal(me.acksNeeded, false, 'signed during onboarding'); assert.equal(me.exclDue, false, 'confirmed during onboarding');
+  // an ombuds without acknowledgements (e.g. onboarded before they existed) is asked to sign
+  db.prepare('UPDATE staff SET acks_at=NULL, excl_declared=? WHERE id=?').run(Date.now() - 400 * 86400e3, id);
+  me = (await as('omb', 'GET', '/api/me')).body.user; assert.equal(me.acksNeeded, true); assert.equal(me.exclDue, true, 'more than about 11 months ago');
+  assert.equal((await as('omb', 'POST', '/api/me/acks', { acks: [true, false, true] })).status, 400);
+  assert.equal((await as('omb', 'POST', '/api/me/acks', { acks: [true, true, true] })).status, 200);
+  assert.equal((await as('omb', 'POST', '/api/me/declare-exclusions', {})).status, 200);
+  me = (await as('omb', 'GET', '/api/me')).body.user; assert.equal(me.acksNeeded, false); assert.equal(me.exclDue, false);
+  const row = (await as('admin', 'GET', '/api/admin/ombuds')).body.ombuds.find(x => x.id === id); assert.ok(row.acksAt && row.exclDeclared);
+});
+
+test('invitation by email: sent when email is set up, with the private link and nothing else; the link is still shown', async () => {
+  const sent = [], s3 = createServer({ dbPath: ':memory:', quiet: true, mailer: { send: async m => { sent.push(m); } } });
+  await new Promise(r => s3.listen(0, '127.0.0.1', r)); const b3 = 'http://127.0.0.1:' + s3.address().port;
+  try {
+    s3.db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pmx','pmx@example.org',?,'pm','live','PM',?)").run(D.hashPassword('project manager pass'), Date.now());
+    const login = await fetch(b3 + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'pmx@example.org', password: 'project manager pass' }) });
+    const ck = login.headers.get('set-cookie').split(';')[0], H = { 'Content-Type': 'application/json', Cookie: ck, host: 'resolve.test' };
+    const inv = await (await fetch(b3 + '/api/admin/invite', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Hari', email: 'hari@example.org', send: true }) })).json();
+    assert.equal(inv.emailed, true); assert.ok(inv.token);
+    assert.equal(sent.length, 1); assert.equal(sent[0].to, 'hari@example.org'); assert.ok(sent[0].text.includes('/#join/' + inv.token)); assert.ok(sent[0].text.includes('Dear Hari'));
+    const inv2 = await (await fetch(b3 + '/api/admin/invite', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Ravi', email: 'ravi@example.org' }) })).json();
+    assert.equal(inv2.emailed, false); assert.equal(sent.length, 1, 'only sent when asked');
+  } finally { s3.close(); }
 });

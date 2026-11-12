@@ -3,8 +3,8 @@
    keyed by the private link), then creates an account with a password or Google, then waits for approval.
    The same form is the profile page afterwards, and the same week editor is the schedule page. */
 
-const FLD={name:'Name (diksha)',legal:'Legal name',g:'Man or woman',speaks:'Speaks with',reg:'Region',city:'City',temple:'Temple or community',tz:'Time zone',lvl:'Languages',skills:'Skills',domains:'Professional background',yrs:'Years as a devotee',oyrs:'Years helping with disputes',expCats:'Experience resolving',seva:'Role or seva',shown:'Shown to visitors',exR:'Will not take matters from',exT:'Will not take matters about',bio:'Introduction',avail:'Usual week',password:'Password'};
-const STEP_FIELDS=[['name','legal','g','speaks','reg','city','temple','tz'],['lvl'],['skills','domains','yrs','oyrs','expCats','seva','shown'],['exR','exT','bio'],['avail'],['password']];
+const FLD={name:'Name (diksha)',legal:'Legal name',g:'Man or woman',speaks:'Speaks with',reg:'Region',city:'City',temple:'Temple or community',tz:'Time zone',lvl:'Languages',skills:'Skills',domains:'Professional background',yrs:'Years as a devotee',oyrs:'Years helping with disputes',expCats:'Experience resolving',seva:'Role or seva',shown:'Shown to visitors',exR:'Will not take matters from',exT:'Will not take matters about',bio:'Introduction',avail:'Usual week',password:'Password',photo:'Photograph',acks:'Acknowledgements'};
+const STEP_FIELDS=[['name','legal','g','speaks','reg','city','temple','tz'],['lvl'],['skills','domains','yrs','oyrs','expCats','seva','shown'],['exR','exT','bio'],['avail'],['password','acks']];
 const STEP_NAMES=['Who you are','Languages','What you bring','Limits and introduction','When you are free','Create your account'];
 const LV2={jn:null,pf:null,ad:null};
 const fmtVal=(k,v)=>{
@@ -27,6 +27,7 @@ const chip=(cx,k,v,label,on)=>`<button type="button" class="chipbtn" aria-presse
 function section(cx,i){
   const F=formModel(cx),P=probsOf(cx),inp=(k,label,extra='')=>`<div class="field"><label for="f-${cx}-${k}">${label}</label><input type="text" id="f-${cx}-${k}" data-f="${k}" data-cx="${cx}" value="${esc(F[k]||'')}" ${extra} ${P[k]?`aria-invalid="true" aria-describedby="e-${k}"`:''}>${errOf(P,k)}</div>`;
   if(i===0)return `<fieldset class="fs"><legend class="h3">Who you are</legend>
+    ${photoCard(cx)}
     ${inp('name','Your name as devotees know you (diksha name)','autocomplete="off" maxlength="80"')}<p class="small muted" style="margin-top:-.4rem">Shown to visitors.</p>
     ${inp('legal','Your legal name','autocomplete="off" maxlength="120"')}<p class="small muted" style="margin-top:-.4rem">Held for verification only. Only the Project Manager can see it. Visitors never do.</p>
     <fieldset class="fs"><legend class="legend">Man or woman</legend><div class="choices">${[['m','Man'],['f','Woman']].map(([v,l])=>`<label class="choice"><input type="radio" name="g-${cx}" data-f="g" data-cx="${cx}" value="${v}" ${F.g===v?'checked':''}><span>${l}</span></label>`).join('')}</div>${errOf(P,'g')}</fieldset>
@@ -110,7 +111,7 @@ document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closes
 /* ============ the invitation wizard: #join/<token> ============ */
 function joinView(tk){
   let J=LV2.jn;
-  if(!J||J.token!==tk){J=LV2.jn={token:tk,state:'loading',step:0,form:null,avail:null,problems:{},err:'',busy:false,dirty:false,saved:''};loadJoin(tk)}
+  if(!J||J.token!==tk){J=LV2.jn={token:tk,state:'loading',step:0,form:null,avail:null,problems:{},err:'',busy:false,dirty:false,saved:'',acks:[false,false,false],photoUrl:'',hasPhoto:false};loadJoin(tk)}
   if(J.state==='loading')return loadingBlock('Opening your invitation');
   if(J.state==='gone')return `<div class="stack-lg" style="max-width:600px"><h1>This invitation link is no longer valid.</h1><p>It may have expired, or it has already been used. Ask the Project Manager to send you a new one.</p><div class="row"><a class="btn" href="#signin">I already have an account</a></div></div>`;
   if(J.state==='done')return `<div class="stack-lg" style="max-width:640px"><h1>Thank you. You are all set.</h1><div class="callout ok"><b class="t">Waiting for approval</b>The Project Manager will review what you wrote. Nothing is shown to visitors until they approve it, and you will see the result here. Your availability is already saved.</div><div class="row"><a class="btn primary" href="#me">Go to my workspace</a></div></div>`;
@@ -126,21 +127,22 @@ function joinView(tk){
    <form data-live-form="none" novalidate>${body}</form>
    ${J.err?`<div class="callout bad" role="alert">${esc(J.err)}</div>`:''}
    <div class="row between stickybar"><button type="button" class="btn quiet" data-act="jnBack" ${s===0||J.busy?'disabled':''}>Back</button><span class="small muted" role="status">${J.saved}</span>${last?'':`<button type="button" class="btn primary" data-act="jnNext" ${J.busy?'disabled':''}>${J.busy?'Saving…':'Save and continue'}</button>`}</div></div>`}
-function joinFinal(J){const F=J.form,P=J.problems,pv=previewOmbuds(F,tzOff(F));
+function joinFinal(J){const F=J.form,P=J.problems,pv=previewOmbuds(F,tzOff(F),J.photoUrl);
   return `<fieldset class="fs"><legend class="h3">Create your account</legend><p class="muted">This is what visitors will read once the Project Manager approves it. Your legal name is not shown.</p>${profileCard(pv,false)}
    <div class="card flat small"><b>Held for the Project Manager only:</b> legal name ${esc(F.legal||'—')}. <b>Your sign-in email:</b> ${esc(J.email)}.</div>
    ${Object.keys(P).length?`<div class="callout bad" role="alert"><b class="t">A few answers still need attention</b><ul style="margin:.3rem 0 0 1.1rem">${Object.keys(P).map(k=>`<li><button type="button" class="linkbtn" data-act="jnGoto" data-k="${k}">${esc(FLD[k]||k)}</button>: ${esc(P[k])}</li>`).join('')}</ul></div>`:''}
+   <fieldset class="fs card"><legend class="h3" style="padding:0 .3rem">Three acknowledgements</legend><p class="small muted">Please read each one and tick it. These are the promises that make the service safe to use.</p>${ACKS.map((t,i)=>`<label class="choice" style="align-items:flex-start"><input type="checkbox" data-ack="${i}" data-ackcx="jn" ${J.acks[i]?'checked':''}><span>${esc(t)}</span></label>`).join('')}${errOf(P,'acks')}</fieldset>
    <h3>How would you like to sign in?</h3><div class="grid g2">
     <div class="card stack"><b>With a password</b><div class="field"><label for="jn-pw">Choose a password</label><input id="jn-pw" type="password" autocomplete="new-password" minlength="10" data-jpw="1" aria-describedby="jn-pwh"><span id="jn-pwh" class="small muted">At least 10 characters. A few ordinary words strung together is strong and easy to remember.</span>${errOf(P,'password')}</div><label class="choice"><input type="checkbox" data-showpw="jn-pw"><span>Show password</span></label>
      <button type="button" class="btn primary" data-act="jnSubmit" ${J.busy?'disabled aria-busy="true"':''}>${J.busy?'Sending…':'Create my account and send for approval'}</button></div>
     <div class="card stack"><b>With Google</b><p class="small muted">Use the Google account for ${esc(J.email)}. No password to remember.</p>${J.google?`<button type="button" class="btn" data-act="jnGoogle" ${J.busy?'disabled':''}>Continue with Google</button>`:'<p class="small muted">Google sign-in is not switched on yet. Please use a password.</p>'}</div></div></fieldset>`}
-function previewOmbuds(F,off){const t=TZS.find(x=>x.k===F.tz);return {id:'preview',name:F.name||'Your name',g:F.g||'m',reg:F.reg,off,tz:t?t.label:'',langs:Object.entries(F.lvl||{}).filter(([,l])=>l==='fluent'||l==='native').map(([c])=>c),bio:F.bio||'Your introduction appears here.',col:'#0e5a66',skills:F.skills,domains:F.domains,yrs:F.yrs,oyrs:F.oyrs,show:F.shown,exR:F.exR,exT:F.exT,speaks:F.speaks,seva:F.seva,temple:F.temple,city:F.city,slots:[],expCats:F.expCats}}
+function previewOmbuds(F,off,photoUrl){const t=TZS.find(x=>x.k===F.tz);return {id:'preview',previewPhoto:photoUrl||'',name:F.name||'Your name',g:F.g||'m',reg:F.reg,off,tz:t?t.label:'',langs:Object.entries(F.lvl||{}).filter(([,l])=>l==='fluent'||l==='native').map(([c])=>c),bio:F.bio||'Your introduction appears here.',col:'#0e5a66',skills:F.skills,domains:F.domains,yrs:F.yrs,oyrs:F.oyrs,show:F.shown,exR:F.exR,exT:F.exT,speaks:F.speaks,seva:F.seva,temple:F.temple,city:F.city,slots:[],expCats:F.expCats}}
 async function loadJoin(tk){const J=LV2.jn;
-  try{const j=await api('/join/get',{token:tk});J.name=j.name;J.email=j.email;J.sentBack=j.sentBack;J.google=j.google;J.form=normForm(j.form);J.avail=Object.assign({tpl:{},ovr:{},limit:3},j.avail);J.avail.off=tzOff(J.form);J.state='ready'}
+  try{const j=await api('/join/get',{token:tk});J.name=j.name;J.email=j.email;J.sentBack=j.sentBack;J.google=j.google;J.hasPhoto=!!j.hasPhoto;J.acks=j.acks?[true,true,true]:[false,false,false];J.form=normForm(j.form);J.avail=Object.assign({tpl:{},ovr:{},limit:3},j.avail);J.avail.off=tzOff(J.form);J.state='ready'}
   catch(e){J.state='gone'}
   if(route().startsWith('join/'))render()}
 const normForm=f=>Object.assign({name:'',legal:'',g:'',speaks:'anyone',reg:'',city:'',temple:'',tz:'',lvl:{},skills:[],domains:[],yrs:'',oyrs:'',expCats:[],seva:'',shown:{seva:false,temple:false,city:false},exR:[],exT:[],bio:''},f||{});
-const jnPayload=J=>({token:J.token,form:J.form,avail:{tpl:J.avail.tpl,ovr:J.avail.ovr,limit:J.avail.limit}});
+const jnPayload=J=>({token:J.token,form:J.form,avail:{tpl:J.avail.tpl,ovr:J.avail.ovr,limit:J.avail.limit},acks:J.acks.every(Boolean)});
 async function jnSave(J){try{await api('/join/save',jnPayload(J));J.saved='Saved';J.dirty=false}catch(e){J.saved='';J.err=e.status===404?'This invitation link is no longer valid.':e.message}}
 /* light, friendly checks per step before moving on (the server re-checks everything at the end) */
 function stepProblems(F,step,avail){const p={},need=(k,m)=>{p[k]=m};
@@ -158,14 +160,14 @@ document.addEventListener('change',e=>{const t=e.target;if(LIVE&&t.dataset&&t.da
 ACT.jnGoto=a=>{const J=LV2.jn,k=a.dataset.k;J.step=Math.max(0,STEP_FIELDS.findIndex(f=>f.includes(k)));window.scrollTo(0,0);render()};
 function allProblems(J){let p={};[0,1,2,3,4].forEach(i=>Object.assign(p,stepProblems(J.form,i,J.avail)));return p}
 ACT.jnSubmit=async()=>{const J=LV2.jn,pw=(document.getElementById('jn-pw')||{}).value||'';J.err='';
-  const lp=allProblems(J);if((pw||'').length<10)lp.password='Please choose a password of at least 10 characters.';J.problems=lp;if(Object.keys(lp).length){render();return}
+  const lp=allProblems(J);if((pw||'').length<10)lp.password='Please choose a password of at least 10 characters.';if(!J.acks.every(Boolean))lp.acks='Please read and tick all three acknowledgements.';J.problems=lp;if(Object.keys(lp).length){render();return}
   J.busy=true;render();
-  try{await api('/join/submit',Object.assign(jnPayload(J),{password:pw}));J.state='done';LV.me=undefined;await loadMe();J.busy=false;render();window.scrollTo(0,0)}
+  try{await api('/join/submit',Object.assign(jnPayload(J),{password:pw,acks:J.acks}));J.state='done';LV.me=undefined;await loadMe();J.busy=false;render();window.scrollTo(0,0)}
   catch(e){J.busy=false;if(e.status===422&&e.problems)J.problems=e.problems,J.err='';else J.err=e.message;render()}};
 ACT.jnGoogle=async()=>{const J=LV2.jn;J.busy=true;render();await jnSave(J);if(J.err){J.busy=false;render();return}location.href='/api/auth/google/start?invite='+encodeURIComponent(J.token)};
 
 /* ============ profile page ============ */
-async function loadProfile(){try{const j=await api('/me/profile');LV2.pf={form:normForm(j.form),live:j.live,status:j.status,pending:j.pending,changed:j.changed,sentBack:j.sentBack,limit:j.limit,problems:{},busy:false,dirty:false,msg:'',err:''}}catch(e){LV2.pf=null}}
+async function loadProfile(){try{const j=await api('/me/profile');LV2.pf={photo:j.photo||{},form:normForm(j.form),live:j.live,status:j.status,pending:j.pending,changed:j.changed,sentBack:j.sentBack,limit:j.limit,problems:{},busy:false,dirty:false,msg:'',err:''}}catch(e){LV2.pf=null}}
 function statusBanner(u){const s=u.status;
   if(s==='live'&&!u.hasPending)return '';
   if(s==='live'&&u.hasPending)return `<div class="callout warn" role="status"><b class="t">Changes waiting for approval</b>Visitors still see your approved profile. Your changes go live once the Project Manager approves them. Your availability and monthly limit already apply.</div>`;
@@ -175,7 +177,7 @@ function statusBanner(u){const s=u.status;
   return ''}
 function pfBar(){const p=LV2.pf;return `<div class="stickybar row" id="pf-bar" role="region" aria-label="Save changes">${p.msg?`<span class="chip ok" role="status">${esc(p.msg)}</span>`:p.dirty?'<span class="chip warn">Unsaved changes</span>':'<span class="small muted">All changes saved.</span>'}${p.err?`<span class="err" role="alert">${esc(p.err)}</span>`:''}<button type="button" class="btn primary" data-act="pfSave" ${(!p.dirty||p.busy)?'disabled':''}>${p.busy?'Saving…':'Save changes'}</button></div>`}
 function profileTab(){const p=LV2.pf;if(!p)return `<div class="callout bad" role="alert">We could not load your profile. <button class="btn sm" data-act="pfReload">Try again</button></div>`;
-  const live=p.status==='live',pv=previewOmbuds(p.form,tzOff(p.form)),P=p.problems;
+  const live=p.status==='live',pv=previewOmbuds(p.form,tzOff(p.form),p.photoUrl||(p.photo&&(p.photo.cur||p.photo.pending)?'/api/me/photo?which='+(p.photo.pending?'new':'cur')+'&v='+p.photo.v:'')),P=p.problems;
   return `<div class="stack-lg"><p class="muted">${live?'Changes to anything a visitor reads, or that affects matching, are checked by the Project Manager before they show. Your monthly limit applies at once.':'Your details are saved here.'}</p>
    ${Object.keys(P).length?`<div class="callout bad" role="alert"><b class="t">A few answers need attention</b><ul style="margin:.3rem 0 0 1.1rem">${Object.keys(P).map(k=>`<li>${esc(FLD[k]||k)}: ${esc(P[k])}</li>`).join('')}</ul></div>`:''}
    <form data-live-form="none" novalidate class="stack-lg">${[0,1,2,3].map(i=>section('pf',i)).join('')}
@@ -216,7 +218,7 @@ function adminGate(){
   if(!['pm','director'].includes(LV.me.role))return staffShell(`<div class="stack-lg" style="max-width:600px"><h1>This page is for the Project Manager.</h1><div class="row"><a class="btn primary" href="#me">Back to my workspace</a></div></div>`);
   if(!LV2.ad){LV2.ad={tab:'review',list:null,cov:null,inv:{name:'',email:'',err:'',busy:false,link:null},reason:{},msg:'',busy:{}};loadAdmin()}
   return staffShell(adminView())}
-async function loadAdmin(){const A=LV2.ad;try{const j=await api('/admin/ombuds');A.list=j.ombuds;A.reasons=j.reasons;A.google=j.google;A.cov=await api('/admin/coverage');A.settings=(await api('/admin/settings')).settings}catch(e){A.loadErr=e.message}if(route()==='admin')render()}
+async function loadAdmin(){const A=LV2.ad;try{const j=await api('/admin/ombuds');A.list=j.ombuds;A.reasons=j.reasons;A.google=j.google;A.mail=j.mail;A.cov=await api('/admin/coverage');A.settings=(await api('/admin/settings')).settings}catch(e){A.loadErr=e.message}if(route()==='admin')render()}
 const stChip=s=>({live:['ok','Live'],pending:['warn','Waiting for approval'],invited:['brand','Invited'],paused:['','On a break'],closed:['','Closed']}[s]||['',s]);
 function adminView(){const A=LV2.ad;if(!A.list&&!A.loadErr)return loadingBlock('Loading');
   if(A.loadErr)return `<div class="callout bad" role="alert">${esc(A.loadErr)} <button class="btn sm" data-act="adReload">Try again</button></div>`;
@@ -233,8 +235,8 @@ async function adDo(path,body,msg){const A=LV2.ad;A.busy[body.id||'x']=true;rend
 function adReview(waiting){const A=LV2.ad;
   if(!waiting.length)return `<div class="card flat"><b>Nothing is waiting for approval.</b><p class="small muted" style="margin-top:.3rem">When someone submits their details, or changes what visitors read, it appears here.</p></div>`;
   return `<div class="stack-lg">${waiting.map(o=>{const r=o.review,first=!r.current;
-   return `<article class="card stack"><div class="row between"><div><h2 style="font-size:1.35rem">${esc(o.name||o.invitedName)}</h2><span class="small muted">${first?'New ombuds, first submission':'Changes to a live profile'} · ${esc(o.email)}</span></div><span class="chip warn">${first?'New':r.changed.length+' change'+(r.changed.length===1?'':'s')}</span></div>
-    <div class="scroll"><table class="kept"><thead><tr><th>Field</th><th>Now</th><th>Proposed</th></tr></thead><tbody>${r.changed.map(k=>`<tr><td><b>${esc(FLD[k]||k)}</b></td><td class="n">${first?'—':esc(fmtVal(k,r.current[k]))}</td><td class="y">${esc(fmtVal(k,r.proposed[k]))}${k==='legal'?' <span class="chip warn">admin only</span>':''}</td></tr>`).join('')}</tbody></table></div>
+   return `<article class="card stack"><div class="row between"><div><h2 style="font-size:1.35rem">${esc(o.name||o.invitedName)}</h2><span class="small muted">${first?'New ombuds, first submission':'Changes to a live profile'} · ${esc(o.email)} · acknowledgements ${o.acksAt?'signed '+esc(dt(o.acksAt)):'<b>not signed</b>'}${first&&!o.hasPhoto?' · <b>no photograph</b>':''}</span></div><span class="chip warn">${first?'New':r.changed.length+' change'+(r.changed.length===1?'':'s')}</span></div>
+    <div class="scroll"><table class="kept"><thead><tr><th>Field</th><th>Now</th><th>Proposed</th></tr></thead><tbody>${r.changed.map(k=>k==='photo'?photoReviewRow(o,first):`<tr><td><b>${esc(FLD[k]||k)}</b></td><td class="n">${first?'—':esc(fmtVal(k,r.current[k]))}</td><td class="y">${esc(fmtVal(k,r.proposed[k]))}${k==='legal'?' <span class="chip warn">admin only</span>':''}</td></tr>`).join('')}</tbody></table></div>
     <div class="row"><button class="btn primary" data-act="adApprove" data-id="${o.id}" ${A.busy[o.id]?'disabled':''}>Approve${first?' and go live':''}</button>
      <span class="row" style="gap:.4rem"><label class="sr" for="rs-${o.id}">Reason for sending back</label><select id="rs-${o.id}" data-act="adReason" data-id="${o.id}"><option value="">Or send back, because…</option>${A.reasons.map(x=>`<option ${A.reason[o.id]===x?'selected':''}>${esc(x)}</option>`).join('')}</select><button class="btn" data-act="adSendBack" data-id="${o.id}" ${A.reason[o.id]&&!A.busy[o.id]?'':'disabled'}>Send back</button></span></div></article>`}).join('')}</div>`}
 ACT.adReason=a=>{LV2.ad.reason[a.dataset.id]=a.value;render()};
@@ -244,8 +246,9 @@ ACT.adSendBack=a=>adDo('/admin/sendback',{id:a.dataset.id,reason:LV2.ad.reason[a
 ACT.adPause=a=>adDo('/admin/pause',{id:a.dataset.id},'Paused. They no longer appear to visitors; existing bookings are unchanged.');
 ACT.adResume=a=>adDo('/admin/resume',{id:a.dataset.id},'Resumed.');
 function adPanel(L){return `<div class="stack"><p class="small muted">Legal names are visible on this page only. They appear nowhere on the visitor site, and mentors and other ombuds cannot see them.</p>
-  <div class="card scroll"><table class="kept"><thead><tr><th>Name (diksha)</th><th>Legal name <span class="chip warn">Admin only</span></th><th>Status</th><th>Languages</th><th>Based in</th><th>Role</th><th>Times</th><th></th></tr></thead><tbody>${L.map(o=>{const [c,l]=stChip(o.status);
+  <div class="card scroll"><table class="kept"><thead><tr><th>Name (diksha)</th><th>Legal name <span class="chip warn">Admin only</span></th><th>Status</th><th>Languages</th><th>Based in</th><th>Role</th><th>Times</th><th>Exclusions confirmed</th><th></th></tr></thead><tbody>${L.map(o=>{const [c,l]=stChip(o.status);
    return `<tr><td><b>${esc(o.name||o.invitedName||'—')}</b>${o.sample?' <span class="chip">Sample</span>':''}<br><span class="small muted">${esc(o.email||'no login')}</span></td><td>${esc(o.legal||'—')}</td><td><span class="chip ${c}">${l}</span>${o.status==='invited'&&o.invitePending?`<br><span class="small muted">${o.inviteExpired?'link expired':'link sent'}</span>`:''}</td><td>${esc((o.langs||[]).map(x=>LANGS[x]).join(', ')||'—')}</td><td>${esc(REG[o.reg]?REG[o.reg].label:'—')}<br><span class="small muted">${esc(o.tz||'')}</span></td><td>${esc(o.seva||'—')}${o.temple?`<br><span class="small muted">${esc(o.temple)}</span>`:''}</td><td>${o.status==='live'?`${o.slotCount} open${o.nextSlot?`<br><span class="small muted">next ${esc(fmtL(o.nextSlot,'en-GB',{day:'numeric',month:'short'}))}</span>`:''}`:'—'}</td>
+    <td>${o.status==='live'||o.status==='paused'?(o.exclDeclared?esc(dt(o.exclDeclared)):'<span class="chip warn">Not yet</span>'):'—'}</td>
     <td>${o.status==='live'?`<button class="btn sm" data-act="adPause" data-id="${o.id}">Pause</button>`:o.status==='paused'?`<button class="btn sm" data-act="adResume" data-id="${o.id}">Resume</button>`:o.status==='invited'?`<button class="btn sm" data-act="adReinvite" data-id="${o.id}">New link</button>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function adCover(){const C=LV2.ad.cov;if(!C)return '';const mx=o=>Math.max(1,...Object.values(o));
   const gaps=[...C.gapRegions.map(x=>x+' (region)'),...C.gapLangs.map(x=>x+' (language)'),...C.gapCats.map(x=>x+' (experience)')];
@@ -264,16 +267,64 @@ ACT.adSet=async a=>{const A=LV2.ad;try{const j=await api('/admin/settings',{key:
 function adInvite(){const I=LV2.ad.inv;
   return `<div class="stack" style="max-width:640px"><div class="card stack"><h2 style="font-size:1.3rem">Invite a new ombuds</h2><p class="muted">Give a name and an email address. You get a private link to send them. They fill in everything else themselves. You never type their details for them.</p>
    <form data-live-form="invite" novalidate class="stack"><div class="fieldrow"><div class="field"><label for="iv-n">Their name (for the greeting)</label><input type="text" id="iv-n" name="name" value="${esc(I.name)}" autocomplete="off"></div><div class="field"><label for="iv-e">Their email address</label><input type="email" id="iv-e" name="email" value="${esc(I.email)}" autocomplete="off" autocapitalize="none"></div></div>
+   ${LV2.ad.mail?`<label class="choice"><input type="checkbox" name="send" ${I.send?'checked':''}><span>Also email the invitation to them</span></label>`:''}
    ${I.err?`<div class="callout bad" role="alert">${esc(I.err)}</div>`:''}<div class="row"><button class="btn primary" type="submit" ${I.busy?'disabled':''}>${I.busy?'Creating…':'Create the invitation'}</button></div></form></div>
    ${I.link?inviteResult(I):''}</div>`}
 function inviteResult(I){const body=`Dear ${I.name},\n\nPlease tell us about yourself and when you are free. It takes about ten minutes and works on a phone.\n\n${I.link}\n\nThe link is private to you. It works for ${I.days} days and only once you have finished.`;
-  return `<div class="callout ok" role="status"><b class="t">Invitation ready for ${esc(I.sentName)}</b>There is no email service in this system, by design: send this private link yourself.
+  return `<div class="callout ok" role="status"><b class="t">Invitation ready for ${esc(I.sentName)}</b>${I.wantedSend?(I.emailed?`<b>Emailed to ${esc(I.sentEmail)}.</b> The link is also here if you need it.`:'<b>The email could not be sent.</b> Please send this private link yourself.'):(LV2.ad&&LV2.ad.mail?'Send this private link to them.':'Email is not set up yet, so send this private link yourself.')}
    <div class="row" style="margin-top:.7rem;flex-wrap:nowrap"><input id="ivlink" class="mono" readonly value="${esc(I.link)}" style="flex:1;min-width:0;padding:.55rem;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)" aria-label="Invitation link"><button type="button" class="btn sm primary" data-act="ivCopy">Copy</button></div><span id="ivmsg" class="small" role="status"></span>
    <div class="row" style="margin-top:.6rem"><a class="btn sm" href="mailto:${esc(I.sentEmail)}?subject=${encodeURIComponent('Your ISKCON Resolve ombuds profile')}&body=${encodeURIComponent(body)}">Open in my email app</a></div></div>`}
 ACT.ivCopy=()=>{const el=$('#ivlink'),m=$('#ivmsg');if(!el)return;el.select();let ok=false;try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(el.value);ok=true}else ok=document.execCommand('copy')}catch(e){}if(m)m.textContent=ok?'Copied.':'Select the link and copy it.'};
 ACT.adReinvite=async a=>{const A=LV2.ad;try{const j=await api('/admin/reinvite',{id:a.dataset.id});const o=A.list.find(x=>x.id===a.dataset.id)||{};A.inv=Object.assign(A.inv,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:o.invitedName||o.name,sentEmail:o.email,name:'',email:'',err:''});A.tab='invite';render()}catch(e){alert(e.message)}};
 document.addEventListener('submit',async e=>{const f=e.target.closest&&e.target.closest('[data-live-form="invite"]');if(!f||!LIVE)return;e.preventDefault();
   const A=LV2.ad,I=A.inv,fd=Object.fromEntries(new FormData(f).entries());I.name=fd.name||'';I.email=fd.email||'';I.err='';I.busy=true;render();
-  try{const j=await api('/admin/invite',{name:I.name,email:I.email});Object.assign(I,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:I.name,sentEmail:I.email,name:'',email:''});await loadAdmin()}
+  try{const j=await api('/admin/invite',{name:I.name,email:I.email,send:fd.send==='on'});Object.assign(I,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:I.name,sentEmail:I.email,wantedSend:fd.send==='on',emailed:!!j.emailed,name:'',email:''});await loadAdmin()}
   catch(er){I.err=er.message}
   I.busy=false;render()});
+
+/* ============ photograph, acknowledgements and the yearly declaration (item 9) ============ */
+const ACKS=['I understand that my exclusions (who I speak with, the regions or bodies I will not take matters from, and the subjects I will not take on) are published on my profile.',
+ 'I will destroy all my private notes when a matter is finished, and I will confirm that on the closing form.',
+ 'From the third conversation with the same visitor, I will speak to my mentor.'];
+/* Shrink the picture in the browser (also removes any location data from it), then send it as a small JPEG. */
+async function readPhoto(file){
+  if(!file)throw new Error('No file chosen.');
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('Please choose a JPEG, PNG or WebP photograph.');
+  let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw new Error('That picture could not be read. Please try a different one.')}
+  const k=Math.min(1,640/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const url=c.toDataURL('image/jpeg',0.86);return {data:url.split(',')[1],url}}
+function photoState(cx){
+  if(cx==='jn'){const J=LV2.jn;return {src:J.photoUrl,has:!!J.photoUrl||J.hasPhoto,pending:false,err:J.photoErr||''}}
+  const p=LV2.pf||{},ph=p.photo||{};return {src:p.photoUrl||((ph.cur||ph.pending)?'/api/me/photo?which='+(ph.pending?'new':'cur')+'&v='+ph.v:''),has:!!(ph.cur||ph.pending||p.photoUrl),pending:!!ph.pending,err:p.photoErr||''}}
+function photoCard(cx){const s=photoState(cx),live=cx==='pf'&&LV2.pf&&LV2.pf.status==='live';
+  return `<div class="card stack" style="gap:.7rem"><div class="row" style="flex-wrap:nowrap;gap:1rem">${s.src?`<img class="avatar" style="width:96px;height:96px;object-fit:cover" src="${esc(s.src)}" alt="Your photograph" width="96" height="96">`:`<div class="avatar" style="width:96px;height:96px;background:var(--brand-soft);color:var(--brand)" aria-hidden="true">📷</div>`}
+   <div><b>Your photograph</b><p class="small muted">A clear picture of your face, so visitors can see who they will speak with. It is resized in your browser and any location data is removed.${live?' A new photograph is shown to visitors once the Project Manager approves it.':''}</p></div></div>
+   ${s.pending?'<div class="callout warn small" role="status">Your new photograph is waiting for approval. Visitors still see the previous one.</div>':''}${s.has&&cx==='jn'&&!s.src?'<p class="small" role="status">A photograph is saved.</p>':''}
+   <div class="row"><label class="btn sm" for="photo-${cx}" style="cursor:pointer">${s.has?'Choose a different photograph':'Choose a photograph'}</label><input class="sr" type="file" id="photo-${cx}" accept="image/jpeg,image/png,image/webp" data-photo="${cx}">${s.has?`<button type="button" class="btn sm quiet" data-act="photoRemove" data-cx="${cx}">Remove</button>`:''}</div>${s.err?`<span class="err" role="alert">${esc(s.err)}</span>`:''}</div>`}
+document.addEventListener('change',async e=>{const t=e.target;if(!LIVE||!t.dataset||!t.dataset.photo)return;const cx=t.dataset.photo,file=t.files&&t.files[0];t.value='';if(!file)return;
+  const S2=cx==='jn'?LV2.jn:LV2.pf;S2.photoErr='';
+  try{const ph=await readPhoto(file);
+    if(cx==='jn'){await api('/join/photo',{token:LV2.jn.token,data:ph.data});LV2.jn.photoUrl=ph.url;LV2.jn.hasPhoto=true}
+    else{const j=await api('/me/photo',{data:ph.data}),pj=await api('/me/profile');   // refresh only the photograph, so anything typed but not yet saved is kept
+      LV2.pf.photo=pj.photo;LV2.pf.photoUrl=ph.url;LV2.pf.msg=j.pending?'Photograph saved. Waiting for the Project Manager to approve it.':'Photograph saved.'}}
+  catch(er){S2.photoErr=er.message}
+  LV.focusId='photo-'+cx;render()});
+ACT.photoRemove=async a=>{const cx=a.dataset.cx;try{
+    if(cx==='jn'){LV2.jn.photoUrl='';LV2.jn.hasPhoto=false;LV2.jn.photoErr='Photograph removed. Choose another any time, or continue without one.'}
+    else{await api('/me/photo/remove',{});const pj=await api('/me/profile');LV2.pf.photo=pj.photo;LV2.pf.photoUrl='';LV2.pf.msg='Photograph removed.'}}catch(e){const S2=cx==='jn'?LV2.jn:LV2.pf;if(S2)S2.photoErr=e.message}render()};
+/* the acknowledgement boxes (wizard, and the banner for people who still need to sign) */
+document.addEventListener('change',e=>{const t=e.target;if(!LIVE||!t.dataset||t.dataset.ack===undefined)return;const i=+t.dataset.ack;
+  if(t.dataset.ackcx==='jn'&&LV2.jn)LV2.jn.acks[i]=t.checked;else{LV2.wsAcks=LV2.wsAcks||[false,false,false];LV2.wsAcks[i]=t.checked}});
+/* banners in the ombuds' workspace: sign the acknowledgements, and confirm the exclusions once a year */
+function workBanners(u){if(u.role!=='ombuds')return '';let h='';const W=LV2.wsAcks||[false,false,false];
+  if(u.acksNeeded)h+=`<div class="card stack" role="region" aria-label="Acknowledgements"><h2 style="font-size:1.2rem">Please sign the three acknowledgements</h2><p class="small muted">They are part of onboarding. Tick each one, then sign.</p>${ACKS.map((t,i)=>`<label class="choice" style="align-items:flex-start"><input type="checkbox" data-ack="${i}" data-ackcx="ws" ${W[i]?'checked':''}><span>${esc(t)}</span></label>`).join('')}${LV2.wsAckErr?`<span class="err" role="alert">${esc(LV2.wsAckErr)}</span>`:''}<div class="row"><button type="button" class="btn primary" data-act="wsSign">Sign</button></div></div>`;
+  if(u.exclDue&&LV2.pf&&LV2.pf.live){const L=LV2.pf.live,ex=[L.speaks==='women'?'You speak with women only':'You speak with anyone',L.exR.length?'You will not take matters from: '+L.exR.map(r=>REG[r]?REG[r].label:r).join('; '):'No regions excluded',L.exT.length?'You will not take on: '+L.exT.join('; '):'No subjects excluded'];
+    h+=`<div class="callout warn" role="region" aria-label="Yearly confirmation of exclusions"><b class="t">${u.exclDeclared?'Time for your yearly confirmation':'Please confirm your exclusions'}</b>Your exclusions are published on your profile, so please check they are still right.<ul style="margin:.4rem 0 .6rem 1.1rem">${ex.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="row"><button type="button" class="btn primary" data-act="wsDeclare">They are current</button><button type="button" class="btn" data-act="lvTab" data-t="prof">Change them</button></div></div>`}
+  return h?`<div class="stack">${h}</div>`:''}
+ACT.wsSign=async()=>{const W=LV2.wsAcks||[false,false,false];if(!W.every(Boolean)){LV2.wsAckErr='Please tick all three acknowledgements.';render();return}
+  try{await api('/me/acks',{acks:W});LV2.wsAckErr='';LV2.wsAcks=[false,false,false];const u=await api('/me');LV.me=u.user}catch(e){LV2.wsAckErr=e.message}render()};
+ACT.wsDeclare=async()=>{try{await api('/me/declare-exclusions',{});const u=await api('/me');LV.me=u.user}catch(e){alert(e.message)}render()};
+/* the photograph row in a review: the picture now, and the one proposed (admin only, never public until approved) */
+function photoReviewRow(o,first){const img=(w)=>`<img class="avatar" style="width:72px;height:72px" src="/api/admin/photo?id=${encodeURIComponent(o.id)}&which=${w}&v=${Date.now()}" alt="${w==='new'?'Proposed':'Current'} photograph of ${esc(o.name||'')}" width="72" height="72">`;
+  return `<tr><td><b>Photograph</b></td><td class="n">${first||!o.hasPhoto?'—':img('cur')}</td><td class="y">${img(o.photoPending?'new':'cur')}</td></tr>`}

@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS survey(id INTEGER PRIMARY KEY AUTOINCREMENT, week INT
 CREATE TABLE IF NOT EXISTS concerns(id INTEGER PRIMARY KEY AUTOINCREMENT, week INTEGER NOT NULL, cat TEXT NOT NULL, text TEXT);
 CREATE TABLE IF NOT EXISTS sessions(h TEXT PRIMARY KEY, staff_id TEXT NOT NULL, exp INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL);
+/* The ombuds' photograph. cur_* is what visitors see; new_* waits for the Project Manager's approval when the person is already live. */
+CREATE TABLE IF NOT EXISTS photos(staff_id TEXT PRIMARY KEY, mime TEXT, data BLOB, updated INTEGER, new_mime TEXT, new_data BLOB, new_updated INTEGER);
 /* Optional: only if a visitor chooses "email me my ticket". Encrypted, kept apart from everything else, deleted at 30 days. */
 CREATE TABLE IF NOT EXISTS contact_details(contact_m INTEGER PRIMARY KEY, name_enc TEXT, email_enc TEXT NOT NULL, ticket_enc TEXT, tz TEXT, ui_lang TEXT, plain INTEGER NOT NULL DEFAULT 1, origin TEXT, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS email_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, contact_m INTEGER NOT NULL, kind TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', tries INTEGER NOT NULL DEFAULT 0);
@@ -51,7 +53,8 @@ function open(file) {
 /* Columns added after the first release. Safe to run on every start. */
 const ADD = {
   staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
-    ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER']]
+    ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER'],
+    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER']]
 };
 function migrate(db) {
   for (const [table, cols] of Object.entries(ADD)) {
@@ -145,7 +148,7 @@ function toOmbuds(r) {
     langs: P(r.langs, []), limit: r.limit_m, bio: r.bio, col: r.col, skills: P(r.skills, []), domains: P(r.domains, []), yrs: r.yrs, oyrs: r.oyrs,
     seva: r.seva, temple: r.temple, city: r.city, show: P(r.shown, {}), exR: P(r.exr, []), exT: P(r.ext, []), speaks: r.speaks,
     tpl: P(r.tpl, {}), ovr: P(r.ovr, {}), skip: P(r.skip, {}),
-    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal };
+    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal, acksAt: r.acks_at, exclDeclared: r.excl_declared };
 }
 /* What a visitor may see. Never the legal name, email or role. */
 function publicOmbuds(o) {

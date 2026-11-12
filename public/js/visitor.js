@@ -46,7 +46,7 @@ function pHow(){return `<div class="stack-lg" style="max-width:760px"><div class
 const initial=o=>[...o.name][0];
 function profileCard(o,choose){
   const free=freeWithin(o);
-  return `<article class="profile"><div class="avatar" style="background:${o.col}" aria-hidden="true">${esc(initial(o))}</div><div>
+  return `<article class="profile">${o.photo?`<img class="avatar" src="/api/photo?id=${encodeURIComponent(o.id)}&v=${o.photo}" alt="" width="72" height="72" loading="lazy" decoding="async">`:o.previewPhoto?`<img class="avatar" src="${esc(o.previewPhoto)}" alt="" width="72" height="72">`:`<div class="avatar" style="background:${o.col}" aria-hidden="true">${esc(initial(o))}</div>`}<div>
    <div class="row between"><h3>${esc(o.name)}${LIVE&&o.sample?' <span class="chip">Sample</span>':''}</h3><span class="chip ${free?'':'warn'}">${free?`Usually free within ${free} days`:'No times in the next 5 weeks'}</span></div>
    <div class="row" style="gap:.35rem;margin-top:.35rem">${o.langs.map(l=>`<span class="chip brand">${LANGS[l]}</span>`).join('')}</div>${choose&&S.flow&&S.flow.door==='narrow'&&fitsConcern(o,S.flow.q.concern)?`<div class="row" style="margin-top:.4rem"><span class="chip ok">★ Has experience with ${esc(CATS[+S.flow.q.concern][0])}</span></div>`:''}
    <p class="bio">“${esc(o.bio)}”</p>
