@@ -25,6 +25,7 @@ Create an admin on the server:
 
 ## Backlog
 - [ ] **Read `docs/ISKCON-Resolve-build-specification with VV edits.docx` and implement every requirement** (gap analysis first; may mean restructuring the codebase). NOT STARTED.
+  - **Scope decided (12 Nov): booking service and records ONLY.** The Google Workspace setup in part 1 (discussion spaces, shared drives, organisation-wide settings, email accounts) is out of scope. Still check part 1 for what the software itself must support: calendars, the two inboxes, recurring reports, ombuds onboarding and offboarding, retention.
 - [ ] Visitor intake screen (general, non-identifying questions for analytics) + ranked matching (decision 4 made: build it).
 - [ ] Ombuds closing form, case records, mentor prompt, annual report, inboxes, access levels, in the live version (still demo-only).
 - [ ] Real invitation email (needs an email service; today the PM copies the private link).
