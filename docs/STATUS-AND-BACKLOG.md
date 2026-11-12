@@ -25,6 +25,8 @@
 
 **Two-step sign-in decision (user, 12 Nov):** only via Google sign-in/OAuth (the person's own Google 2-step). No TOTP for password users. Note: password sign-in therefore has no second step; the Project Manager should invite people to use Google sign-in. A later option, if wanted: a per-account switch "Google sign-in only" that disables the password.
 
+**User's to-do (said they will do it within a few hours of 12 Nov):** (a) Gmail app password for the organisation account, (b) Google Cloud setup for Meet links, (c) Google Cloud web client for 'Continue with Google'. Step-by-step: `docs/SETUP-GOOGLE-AND-EMAIL.md`; helper scripts `scripts/google-auth.js` and `scripts/mail-test.js`. When the user says 'done', test email, Meet and Google sign-in on the server (clean up any test booking).
+
 **Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (nothing else blocking; see the list below), plus the Google Cloud setup for Meet links and Google sign-in.
 
 ---
