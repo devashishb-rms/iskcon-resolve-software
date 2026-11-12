@@ -18,7 +18,7 @@ Node 22 and SQLite (the `node:sqlite` module that ships with Node: nothing to co
 | Path | What it is |
 |---|---|
 | `server.js` | The server: static files, the combined script bundle, gzip, security headers, API routing, nightly jobs, daily backup |
-| `server/api.js` | Every API route (booking, tickets, staff login, onboarding, photographs, settings, email jobs) |
+| `server/api/` | The JSON API. `kit.js` holds the shared helpers (database, rate limit, sessions, booking logic, mail jobs, purge, dispatcher); `routes/` has one file per area: `visitor`, `account`, `join`, `profile`, `records`, `admin`, `tiers`; `shared.js` has constants and `HttpError` |
 | `server/db.js` | Schema, migrations (`PRAGMA user_version`), sample data, password hashing |
 | `server/availability.js` | Slot rules: 60 minutes + 20 minute gap, 48 hours minimum, 5 weeks maximum, monthly limit |
 | `server/profile.js` | What an ombuds may submit; validation against the controlled lists |
@@ -44,7 +44,7 @@ Two modes share the same pages: **live** (when the server has an API: this is th
 7. **Legal names are admin-only** and never reach a visitor page. Test: `...legal name never reaches visitors`.
 8. **No admin override, nobody can read a conversation.** No such route exists, and none must be added.
 9. **No free-text field for visitors** (the survey comment and the anonymous concerns form are the two deliberate exceptions, both screened for emails and phone numbers).
-Run `npm run test:api` and `npm run test:live` after any change near these.
+Run `npm run test:api` and `npm run test:live` after any change near these. **`npm run check`** runs everything (lint, format, script names, locales, API, demo, live, accessibility); `npm run check:fast` skips the browser tests. GitHub Actions runs `check` on every push.
 
 ## 4. Running it
 ```
@@ -95,7 +95,7 @@ Take a manual backup before a risky change: `VACUUM INTO '/var/lib/iskcon-resolv
 ## 8. Cookbook: changing things safely
 - **Add or change a location / issue category / resolution option / skill / language:** edit the list in `public/js/data.js` only. Both browser and server read it. If you change the *meaning* of an existing item, existing rows need a migration: see `taxonomyMigrate` in `server/db.js` for the pattern (guarded by `PRAGMA user_version`, runs once, has a test).
 - **Add an organisation-wide switch:** add an entry to `DEFS` in `server/settings.js`; it appears in **Admin > Options**. Read it with `settings.get('key')`.
-- **Add an API route:** `route('METHOD', '/api/path', (req, body, ctx) => ...)` in `server/api.js`; throw `bad('message')` for a 400; add a test in `tests/api.test.js`.
+- **Add an API route:** `route('METHOD', '/api/path', (req, body, ctx) => ...)` in the matching file under `server/api/routes/` (take shared helpers from `kit`: add the name to that file's `const { ... } = kit;` line, and to the returned object in `kit.js` if it is new); throw `bad('message')` for a 400; add a test in `tests/api.test.js`.
 - **Add a visitor page:** add a `p...()` function and list it in `siteView` (`public/js/visitor.js`). Keep copy in the text from spec part 5 where it exists.
 - **Add a table column:** add it to the `ADD` list in `server/db.js` (migrations run on every start). Never store anything that identifies a visitor.
 - Scripts in `public/js` share one global scope in the order listed in `public/index.html`. A `const` defined in two files stops the whole page; a `function` defined in two silently replaces the first (this happened with `closeForm`). `npm run test:scripts` fails on both.
