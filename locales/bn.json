@@ -1,0 +1,200 @@
+{
+ "nav_talk": {
+  "t": "কারও সঙ্গে কথা বলুন",
+  "s": "draft",
+  "h": "581e743c",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_how": {
+  "t": "এটি কীভাবে কাজ করে",
+  "s": "draft",
+  "h": "9c870aa6",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_think": {
+  "t": "আগে নিজে ভেবে দেখুন",
+  "s": "draft",
+  "h": "c4dea795",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_serve": {
+  "t": "ওম্বাডস হিসেবে সেবা করুন",
+  "s": "draft",
+  "h": "0820c021",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_contact": {
+  "t": "যোগাযোগ",
+  "s": "draft",
+  "h": "2b5c3d26",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_h": {
+  "t": "ভেবে দেখার জন্য একটি জায়গা।",
+  "s": "draft",
+  "h": "b0b481ef",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p1": {
+  "t": "ISKCON Resolve আপনাকে এক ঘণ্টা সময় দেয়, সম্পূর্ণ গোপনীয়তার সঙ্গে, এমন একজনের সঙ্গে যাঁর একমাত্র কাজ আপনার পরিস্থিতি ও আপনার বিকল্পগুলি বুঝতে সাহায্য করা।",
+  "s": "draft",
+  "h": "921ab16d",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p2": {
+  "t": "তাঁরা তদন্ত করবেন না। কাউকে কিছু বলবেন না। কিছু সিদ্ধান্তও নেবেন না — সেটা আপনার হাতেই থাকে।",
+  "s": "draft",
+  "h": "8d17a751",
+  "by": "prototype draft, not reviewed"
+ },
+ "cta_find": {
+  "t": "কথা বলার জন্য কাউকে বেছে নিন",
+  "s": "draft",
+  "h": "f6af39f4",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_h": {
+  "t": "এখানে গোপনীয়তার অর্থ",
+  "s": "draft",
+  "h": "7e9d2cc0",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p1": {
+  "t": "ISKCON Resolve-এ কেউ আপনার বলা কথার কোনো রেকর্ড রাখে না। আপনার ওম্বাডস-ও না — আপনার বিষয়টি শেষ হলে তিনি নিজের নোট নষ্ট করে ফেলেন। পরিচালকও না — তা দেখার কোনো উপায়ই তাঁর নেই।",
+  "s": "draft",
+  "h": "1f0ef158",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p2": {
+  "t": "একটি ব্যতিক্রম আছে, এবং পরে জানার চেয়ে আপনি এখনই জানুন, এটাই আমরা চাই: কোনো শিশু বা ঝুঁকিতে থাকা কোনো প্রাপ্তবয়স্ক গুরুতর ক্ষতির আশঙ্কায় থাকলে বিষয়টি ISKCON চাইল্ড প্রোটেকশন অফিসে জানাতেই হবে — তারা এ ধরনের বিষয় দেখে এবং আমাদের থেকে আলাদা। এমন হলে আপনার ওম্বাডস আপনাকে জানাবেন।",
+  "s": "draft",
+  "h": "e30004d8",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_strip": {
+  "t": "আপনার যদি এখনই সাহায্য দরকার হয়, এটি সঠিক জায়গা নয়। আমরা অন্তত দুই দিন আগে কথোপকথনের সময় ঠিক করি, বিশ্বজুড়ে স্বেচ্ছাসেবকদের সঙ্গে।",
+  "s": "draft",
+  "h": "39e3e576",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_link": {
+  "t": "আজ রাতে কারা সাহায্য করতে পারেন, এখানে দেখুন।",
+  "s": "draft",
+  "h": "daa5f249",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_h": {
+  "t": "আপনি কীভাবে শুরু করতে চান?",
+  "s": "draft",
+  "h": "1010ec71",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_see_h": {
+  "t": "সবাইকে দেখুন",
+  "s": "draft",
+  "h": "d05929bc",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_narrow_h": {
+  "t": "বাছাই করতে সাহায্য করুন",
+  "s": "draft",
+  "h": "510f45ee",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_note": {
+  "t": "কী ঘটেছে তা আমরা জিজ্ঞাসা করব না। এখানে নয়, পরের পাতাতেও নয়। সেটা কথোপকথনের জন্য, একজন মানুষের সঙ্গে — যদি আপনি আদৌ বলতে চান।",
+  "s": "draft",
+  "h": "256ff324",
+  "by": "prototype draft, not reviewed"
+ },
+ "q1": {
+  "t": "আপনি কোন ভাষায় কথা বলতে চান?",
+  "s": "draft",
+  "h": "02a28e2d",
+  "by": "prototype draft, not reviewed"
+ },
+ "q2": {
+  "t": "আপনি পৃথিবীর মোটামুটি কোথায় আছেন?",
+  "s": "draft",
+  "h": "43502ef9",
+  "by": "prototype draft, not reviewed"
+ },
+ "q3": {
+  "t": "আপনি কি একজন পুরুষের সঙ্গে কথা বলতে চান, না একজন নারীর সঙ্গে?",
+  "s": "draft",
+  "h": "099dcbca",
+  "by": "prototype draft, not reviewed"
+ },
+ "man": {
+  "t": "পুরুষ",
+  "s": "draft",
+  "h": "0432ad29",
+  "by": "prototype draft, not reviewed"
+ },
+ "woman": {
+  "t": "নারী",
+  "s": "draft",
+  "h": "207612b1",
+  "by": "prototype draft, not reviewed"
+ },
+ "nopref": {
+  "t": "কোনো পছন্দ নেই",
+  "s": "draft",
+  "h": "35f994b0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_h": {
+  "t": "আপনি কি কাউকে নীরবে শোনার অনুমতি দেবেন?",
+  "s": "draft",
+  "h": "971db0e0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_p": {
+  "t": "আমরা নতুন ওম্বাডসদের প্রশিক্ষণ দিই নীরবে পাশে বসিয়ে। তাঁরা কথা বলেন না, নোট নেন না, এবং আপনার ওম্বাডসের মতোই একই গোপনীয়তায় বাঁধা। ‘না’ বললে কিছুই বদলায় না। আপনাকে বেশি অপেক্ষা করতে হবে না, অন্য কাউকে পাবেন না, আর আপনার কথোপকথন ঠিক একই থাকবে। বেশিরভাগ মানুষ ‘না’ বলেন, এবং সেটা সত্যিই ঠিক আছে।",
+  "s": "draft",
+  "h": "e68f2a19",
+  "by": "prototype draft, not reviewed"
+ },
+ "yes_fine": {
+  "t": "হ্যাঁ, ঠিক আছে",
+  "s": "draft",
+  "h": "4cd6a072",
+  "by": "prototype draft, not reviewed"
+ },
+ "no_two": {
+  "t": "না, শুধু আমরা দুজন",
+  "s": "draft",
+  "h": "812008b3",
+  "by": "prototype draft, not reviewed"
+ },
+ "back": {
+  "t": "ফিরে যান",
+  "s": "draft",
+  "h": "76900f1b",
+  "by": "prototype draft, not reviewed"
+ },
+ "cont": {
+  "t": "এগিয়ে যান",
+  "s": "draft",
+  "h": "31fbef16",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p3": {
+  "t": "কথোপকথন বিনামূল্যে, ভিডিওতে হয়, এবং বিশ্বজুড়ে ওম্বাডদের কাছ থেকে একাধিক ভাষায় পাওয়া যায়।",
+  "s": "draft",
+  "h": "294bd660",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_see": {
+  "t": "পুরো প্যানেল, প্রত্যেকে কীভাবে কাজ করেন সে সম্পর্কে তাঁদের কয়েকটি কথা সহ। যাঁকে ঠিক মনে হয় তাঁকে বেছে নিন।",
+  "s": "draft",
+  "h": "72d6c75f",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_narrow": {
+  "t": "ভাষা, আপনি কোথায় আছেন এবং কার সঙ্গে কথা বলতে চান, এই নিয়ে তিনটি প্রশ্ন। আমরা আপনাকে উপযুক্ত মানুষদের দেখাব।",
+  "s": "draft",
+  "h": "77515057",
+  "by": "machine draft (Claude), not reviewed"
+ }
+}

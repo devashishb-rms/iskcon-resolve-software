@@ -1,0 +1,200 @@
+{
+ "nav_talk": {
+  "t": "Поговорить с кем-то",
+  "s": "draft",
+  "h": "581e743c",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_how": {
+  "t": "Как это работает",
+  "s": "draft",
+  "h": "9c870aa6",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_think": {
+  "t": "Сначала обдумать самому",
+  "s": "draft",
+  "h": "c4dea795",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_serve": {
+  "t": "Стать омбудсменом",
+  "s": "draft",
+  "h": "0820c021",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_contact": {
+  "t": "Контакты",
+  "s": "draft",
+  "h": "2b5c3d26",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_h": {
+  "t": "Место, где можно всё обдумать.",
+  "s": "draft",
+  "h": "b0b481ef",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p1": {
+  "t": "ISKCON Resolve предлагает вам час в условиях конфиденциальности с человеком, единственная задача которого — помочь вам разобраться в ситуации и в ваших возможностях.",
+  "s": "draft",
+  "h": "921ab16d",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p2": {
+  "t": "Они не будут проводить расследование. Они никому ничего не расскажут. Они ничего не решают — решение остаётся за вами.",
+  "s": "draft",
+  "h": "8d17a751",
+  "by": "prototype draft, not reviewed"
+ },
+ "cta_find": {
+  "t": "Найти собеседника",
+  "s": "draft",
+  "h": "f6af39f4",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_h": {
+  "t": "Что здесь означает «конфиденциально»",
+  "s": "draft",
+  "h": "7e9d2cc0",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p1": {
+  "t": "Никто в ISKCON Resolve не ведёт записей того, что вы говорите. Ни ваш омбудсмен, который уничтожает свои заметки, когда ваш вопрос закрыт. Ни директор, у которого нет возможности это увидеть.",
+  "s": "draft",
+  "h": "1f0ef158",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p2": {
+  "t": "Есть одно исключение, и мы предпочитаем, чтобы вы узнали о нём сейчас, а не позже: если ребёнку или взрослому в уязвимом положении грозит серьёзный вред, об этом необходимо сообщить в Службу защиты детей ISKCON, которая занимается такими вопросами и не зависит от нас. Ваш омбудсмен сообщит вам, если это произойдёт.",
+  "s": "draft",
+  "h": "e30004d8",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_strip": {
+  "t": "Если вам нужна помощь прямо сейчас, это не то место. Мы назначаем беседы минимум за два дня, с волонтёрами по всему миру.",
+  "s": "draft",
+  "h": "39e3e576",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_link": {
+  "t": "Вот кто может помочь сегодня вечером.",
+  "s": "draft",
+  "h": "daa5f249",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_h": {
+  "t": "Как вы хотели бы начать?",
+  "s": "draft",
+  "h": "1010ec71",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_see_h": {
+  "t": "Посмотреть всех",
+  "s": "draft",
+  "h": "d05929bc",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_narrow_h": {
+  "t": "Помогите сузить выбор",
+  "s": "draft",
+  "h": "510f45ee",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_note": {
+  "t": "Мы не будем спрашивать, что произошло. Ни здесь, ни на следующей странице. Это для разговора с человеком — если вы вообще захотите рассказывать.",
+  "s": "draft",
+  "h": "256ff324",
+  "by": "prototype draft, not reviewed"
+ },
+ "q1": {
+  "t": "На каком языке вы хотели бы говорить?",
+  "s": "draft",
+  "h": "02a28e2d",
+  "by": "prototype draft, not reviewed"
+ },
+ "q2": {
+  "t": "Где в мире вы примерно находитесь?",
+  "s": "draft",
+  "h": "43502ef9",
+  "by": "prototype draft, not reviewed"
+ },
+ "q3": {
+  "t": "С кем вы предпочли бы говорить — с мужчиной или с женщиной?",
+  "s": "draft",
+  "h": "099dcbca",
+  "by": "prototype draft, not reviewed"
+ },
+ "man": {
+  "t": "Мужчина",
+  "s": "draft",
+  "h": "0432ad29",
+  "by": "prototype draft, not reviewed"
+ },
+ "woman": {
+  "t": "Женщина",
+  "s": "draft",
+  "h": "207612b1",
+  "by": "prototype draft, not reviewed"
+ },
+ "nopref": {
+  "t": "Без разницы",
+  "s": "draft",
+  "h": "35f994b0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_h": {
+  "t": "Разрешите ли вы кому-то присутствовать молча?",
+  "s": "draft",
+  "h": "971db0e0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_p": {
+  "t": "Мы обучаем новых омбудсменов, позволяя им молча присутствовать. Они не говорят, не делают записей и связаны точно такой же конфиденциальностью, как и ваш омбудсмен. Ответ «нет» ничего не меняет: вы не будете ждать дольше, вам не назначат другого человека, и разговор пройдёт точно так же. Большинство отвечает «нет», и это совершенно нормально.",
+  "s": "draft",
+  "h": "e68f2a19",
+  "by": "prototype draft, not reviewed"
+ },
+ "yes_fine": {
+  "t": "Да, это допустимо",
+  "s": "draft",
+  "h": "4cd6a072",
+  "by": "prototype draft, not reviewed"
+ },
+ "no_two": {
+  "t": "Нет, только мы двое",
+  "s": "draft",
+  "h": "812008b3",
+  "by": "prototype draft, not reviewed"
+ },
+ "back": {
+  "t": "Назад",
+  "s": "draft",
+  "h": "76900f1b",
+  "by": "prototype draft, not reviewed"
+ },
+ "cont": {
+  "t": "Продолжить",
+  "s": "draft",
+  "h": "31fbef16",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p3": {
+  "t": "Беседы бесплатны, проходят по видео и доступны на нескольких языках с омбудсменами по всему миру.",
+  "s": "draft",
+  "h": "294bd660",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_see": {
+  "t": "Вся панель, с несколькими словами от каждого о том, как он работает. Выберите того, кто вам подходит.",
+  "s": "draft",
+  "h": "72d6c75f",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_narrow": {
+  "t": "Три вопроса о языке, о том, где вы находитесь, и с кем вам хотелось бы поговорить. Мы покажем подходящих людей.",
+  "s": "draft",
+  "h": "77515057",
+  "by": "machine draft (Claude), not reviewed"
+ }
+}

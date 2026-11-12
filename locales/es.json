@@ -1,0 +1,200 @@
+{
+ "nav_talk": {
+  "t": "Hablar con alguien",
+  "s": "draft",
+  "h": "581e743c",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_how": {
+  "t": "Cómo funciona",
+  "s": "draft",
+  "h": "9c870aa6",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_think": {
+  "t": "Piénsalo primero",
+  "s": "draft",
+  "h": "c4dea795",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_serve": {
+  "t": "Servir como ombuds",
+  "s": "draft",
+  "h": "0820c021",
+  "by": "prototype draft, not reviewed"
+ },
+ "nav_contact": {
+  "t": "Contacto",
+  "s": "draft",
+  "h": "2b5c3d26",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_h": {
+  "t": "Un lugar para pensarlo con calma.",
+  "s": "draft",
+  "h": "b0b481ef",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p1": {
+  "t": "ISKCON Resolve te ofrece una hora, en confianza, con alguien cuya única tarea es ayudarte a comprender tu situación y tus opciones.",
+  "s": "draft",
+  "h": "921ab16d",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p2": {
+  "t": "No investigarán. No se lo dirán a nadie. No decidirán nada: eso queda en tus manos.",
+  "s": "draft",
+  "h": "8d17a751",
+  "by": "prototype draft, not reviewed"
+ },
+ "cta_find": {
+  "t": "Encuentra a alguien con quien hablar",
+  "s": "draft",
+  "h": "f6af39f4",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_h": {
+  "t": "Qué significa aquí «confidencial»",
+  "s": "draft",
+  "h": "7e9d2cc0",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p1": {
+  "t": "Nadie en ISKCON Resolve guarda un registro de lo que dices. Ni tu ombuds, que destruye sus propias notas cuando tu asunto se cierra. Ni el director, que no tiene forma de verlo.",
+  "s": "draft",
+  "h": "1f0ef158",
+  "by": "prototype draft, not reviewed"
+ },
+ "conf_p2": {
+  "t": "Hay una excepción, y preferimos que lo sepas ahora y no más tarde: si un niño o un adulto en situación de riesgo corre peligro de sufrir un daño grave, eso debe comunicarse a la Oficina de Protección de la Infancia de ISKCON, que se ocupa de estos casos y es independiente de nosotros. Tu ombuds te lo dirá si ocurre.",
+  "s": "draft",
+  "h": "e30004d8",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_strip": {
+  "t": "Si necesitas ayuda ahora mismo, este no es el lugar adecuado. Reservamos las conversaciones con al menos dos días de antelación, con voluntarios de todo el mundo.",
+  "s": "draft",
+  "h": "39e3e576",
+  "by": "prototype draft, not reviewed"
+ },
+ "urgent_link": {
+  "t": "Aquí tienes quién puede ayudar esta noche.",
+  "s": "draft",
+  "h": "daa5f249",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_h": {
+  "t": "¿Cómo te gustaría empezar?",
+  "s": "draft",
+  "h": "1010ec71",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_see_h": {
+  "t": "Ver a todos",
+  "s": "draft",
+  "h": "d05929bc",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_narrow_h": {
+  "t": "Ayúdame a elegir",
+  "s": "draft",
+  "h": "510f45ee",
+  "by": "prototype draft, not reviewed"
+ },
+ "door_note": {
+  "t": "No te preguntaremos qué ha pasado. Ni aquí ni en la página siguiente. Eso es para la conversación, con una persona, si es que quieres contarlo.",
+  "s": "draft",
+  "h": "256ff324",
+  "by": "prototype draft, not reviewed"
+ },
+ "q1": {
+  "t": "¿En qué idioma te gustaría hablar?",
+  "s": "draft",
+  "h": "02a28e2d",
+  "by": "prototype draft, not reviewed"
+ },
+ "q2": {
+  "t": "¿Más o menos en qué parte del mundo estás?",
+  "s": "draft",
+  "h": "43502ef9",
+  "by": "prototype draft, not reviewed"
+ },
+ "q3": {
+  "t": "¿Preferirías hablar con un hombre o con una mujer?",
+  "s": "draft",
+  "h": "099dcbca",
+  "by": "prototype draft, not reviewed"
+ },
+ "man": {
+  "t": "Un hombre",
+  "s": "draft",
+  "h": "0432ad29",
+  "by": "prototype draft, not reviewed"
+ },
+ "woman": {
+  "t": "Una mujer",
+  "s": "draft",
+  "h": "207612b1",
+  "by": "prototype draft, not reviewed"
+ },
+ "nopref": {
+  "t": "Sin preferencia",
+  "s": "draft",
+  "h": "35f994b0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_h": {
+  "t": "¿Permitirías que alguien escuche en silencio?",
+  "s": "draft",
+  "h": "971db0e0",
+  "by": "prototype draft, not reviewed"
+ },
+ "trainee_p": {
+  "t": "Formamos a nuevos ombuds haciendo que se sienten en silencio. No hablan, no toman notas y están sujetos exactamente a la misma confidencialidad que tu ombuds. Decir que no no cambia nada: no esperarás más, no te atenderá otra persona y tu conversación será exactamente la misma. La mayoría dice que no, y está perfectamente bien.",
+  "s": "draft",
+  "h": "e68f2a19",
+  "by": "prototype draft, not reviewed"
+ },
+ "yes_fine": {
+  "t": "Sí, no hay problema",
+  "s": "draft",
+  "h": "4cd6a072",
+  "by": "prototype draft, not reviewed"
+ },
+ "no_two": {
+  "t": "No, solo los dos",
+  "s": "draft",
+  "h": "812008b3",
+  "by": "prototype draft, not reviewed"
+ },
+ "back": {
+  "t": "Atrás",
+  "s": "draft",
+  "h": "76900f1b",
+  "by": "prototype draft, not reviewed"
+ },
+ "cont": {
+  "t": "Continuar",
+  "s": "draft",
+  "h": "31fbef16",
+  "by": "prototype draft, not reviewed"
+ },
+ "hero_p3": {
+  "t": "Las conversaciones son gratuitas, se hacen por vídeo y están disponibles en varios idiomas con ombudspersonas de todo el mundo.",
+  "s": "draft",
+  "h": "294bd660",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_see": {
+  "t": "Todo el panel, con unas palabras de cada persona sobre su forma de trabajar. Elija a quien le parezca adecuado.",
+  "s": "draft",
+  "h": "72d6c75f",
+  "by": "machine draft (Claude), not reviewed"
+ },
+ "door_narrow": {
+  "t": "Tres preguntas sobre el idioma, dónde se encuentra y con quién prefiere hablar. Le mostraremos a las personas que encajan.",
+  "s": "draft",
+  "h": "77515057",
+  "by": "machine draft (Claude), not reviewed"
+ }
+}

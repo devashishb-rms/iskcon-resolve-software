@@ -101,3 +101,12 @@ Live now: live records (Records tab), live reports (Admin > Reports), onboarding
 - Move the repo's Docker/nginx static files in line with the new architecture.
 - UI/UX refinement pass after each batch (booking flow polish, real-phone and Firefox/Safari testing).
 - Optional per-account "Google sign-in only" switch (disables the password for an account).
+
+
+## Localisation framework (built, awaiting translators)
+- Source of truth: `locales/<lang>.json` (en, hi, bn, es, ru) plus `locales/consent.json` (the version-locked consent group). `public/js/i18n.js` is GENERATED: `npm run i18n build`.
+- Translator workflow: `npm run i18n export <lang>` writes a CSV (key, English, current text, status); the translator fills it in; `npm run i18n import <lang> file.csv [ReviewerName]` loads it (a reviewer name marks rows *reviewed*, otherwise *draft*). `npm run i18n status` shows progress; `npm run test:locales` guards it.
+- Each translation stores a hash of the English it was made from. If English changes, the row is STALE and falls back to English.
+- Consent copy is shown in a language only when ALL consent strings for it are human-reviewed and fresh; otherwise visitors see the English consent copy. Biographies are never translated.
+- Status today: 33 strings, all four non-English languages are machine drafts (Claude), 0 reviewed, consent copy held in English everywhere.
+- NOT done: ~7,800 words of visitor copy, the four emails, the forms and the ticket page are still hard-coded English and need extracting into the catalogue; language-in-URL builds; Noto font stacks; Russian +15% layout pass; localised dates. Each needs the string extraction first.

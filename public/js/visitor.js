@@ -3,7 +3,7 @@ const LOGO=`<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><
 function siteView(r){
   const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:()=>pSurvey(),survey3:()=>pSurvey('threeweek')};
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
-  const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, and they have not been reviewed by a language owner. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
+  const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, they are drafts not yet reviewed by a language owner, and the confidentiality wording stays in English until it has been translated and reviewed by a person. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
   return `<header class="site"><div class="wrap bar">
     <a class="brand" href="#home">${LOGO}<span>ISKCON <b>Resolve</b></span></a>
     <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}</nav>

@@ -15,7 +15,9 @@
     "test:perf": "node tests/perf.js",
     "backup-check": "node scripts/backup-check.js",
     "test:scripts": "node --test tests/scripts.test.js",
-    "check-forms": "node scripts/check-forms.js"
+    "check-forms": "node scripts/check-forms.js",
+    "i18n": "node scripts/i18n.js",
+    "test:locales": "node --test tests/locales.test.js"
   },
   "engines": {
     "node": ">=22.13"
