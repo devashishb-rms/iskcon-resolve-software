@@ -495,3 +495,42 @@ main.vis .pathcard{margin-top:2rem}
 
 nav.main .navlogin{border:1px solid var(--brand-line);border-radius:999px;padding:.3rem .85rem;color:var(--brand);font-weight:600;white-space:nowrap}
 nav.main .navlogin:hover{background:var(--brand-soft)}
+
+/* ===== TOP MENU: light-bordered pills; the selected item fills with the theme green ===== */
+nav.main{gap:.4rem}
+nav.main a,nav.main a.navlogin{border:1px solid var(--line);border-radius:999px;padding:.4rem .95rem;background:var(--surface);color:var(--ink);font-size:.92rem;font-weight:500;white-space:nowrap;box-shadow:none;transition:background .15s,color .15s,border-color .15s}
+nav.main a:hover{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+nav.main a.btn.primary{background:var(--surface);color:var(--brand);border-color:var(--brand);font-weight:600}
+nav.main a.btn.primary:hover{background:var(--brand-soft);color:var(--brand)}
+nav.main a.navlogin{color:var(--brand);font-weight:600}
+nav.main a.on,nav.main a[aria-current="page"],nav.main a.btn.primary.on,nav.main a.btn.primary[aria-current="page"],nav.main a.on:hover{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+nav.main a:focus-visible{outline:3px solid var(--brand-line);outline-offset:2px}
+/* phones: all items stay visible, wrapped into centred rows (no hidden, sideways-scrolling menu) */
+@media(max-width:700px){
+  header.site .bar{grid-template-columns:minmax(0,1fr) auto}
+  nav.main{flex-wrap:wrap;overflow:visible;white-space:normal;justify-content:center;margin:0;padding:.15rem 0 .25rem;gap:.4rem .4rem}
+  nav.main a,nav.main a.navlogin{padding:.45rem .8rem;font-size:.88rem;flex:none}
+}
+
+/* ===== RESPONSIVE: tablets, small laptops and phones ===== */
+@media(max-width:1180px){
+  .urgentstrip .ustxt{white-space:normal}
+  header.site .bar{flex-wrap:wrap;gap:.4rem 1rem}
+  nav.main{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end;overflow:visible;margin-left:auto}
+  nav.main a,nav.main a.navlogin{padding:.38rem .75rem}
+}
+@media(max-width:700px){
+  .brand .logo{height:44px}
+  header.site .bar{display:grid}
+  nav.main{justify-content:center}
+}
+.chip{max-width:100%;white-space:normal}
+table.kept{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+img,svg,video{max-width:100%}
+.wrap{padding-inline:max(16px,env(safe-area-inset-left))}
+
+/* Contact page: "For referrers" is centred like the rest of the site */
+main.vis .refer{text-align:center;margin-top:2.5rem}
+main.vis .refer h3{font-size:1.1rem;margin:1.4rem auto .4rem;max-width:36rem}
+main.vis .refer p{margin-inline:auto;max-width:44rem}
+main.vis .refer .card.flat{max-width:36rem;margin:1.5rem auto 0;text-align:center}
