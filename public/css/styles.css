@@ -555,3 +555,25 @@ header.site .bar{gap:.5rem 1.5rem}
 nav.main a.navlogin{border-color:var(--brand);color:var(--brand);font-weight:600;background:var(--surface)}
 nav.main a.navlogin:hover{background:var(--brand-soft);color:var(--brand)}
 nav.main a.btn.primary,nav.main a.navlogin{font-size:.92rem}
+
+/* the selected menu item is always the theme green, including "Ombuds login" (must come after the .navlogin rules) */
+nav.main a.navlogin.on,nav.main a.navlogin[aria-current="page"],nav.main a.navlogin.on:hover{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.staffbox{display:flex;align-items:center;gap:.6rem;white-space:nowrap}
+@media(max-width:700px){.staffbox .small{max-width:9rem;overflow:hidden;text-overflow:ellipsis}}
+
+/* step sequences read as a process: a small "›" between the steps (decorative, hidden from screen readers; the list order and aria-current carry the meaning) */
+.stepsbar{column-gap:1.25rem;row-gap:.4rem}
+.stepsbar li{position:relative}
+.stepsbar li+li::before{content:"\203A" / "";position:absolute;left:-.95rem;top:50%;transform:translateY(-52%);width:.7rem;text-align:center;font-size:1.15rem;font-weight:700;line-height:1;color:var(--muted)}
+.stepsbar li.done+li::before,.stepsbar li.on+li::before{color:var(--brand)}
+@media(max-width:480px){
+  .stepsbar:not(.joinw .stepsbar){flex-wrap:nowrap;justify-content:center;column-gap:.9rem}
+  .stepsbar:not(.joinw .stepsbar) li{font-size:.74rem;padding:.2rem .5rem;white-space:nowrap}
+  .stepsbar:not(.joinw .stepsbar) li+li::before{left:-.75rem;font-size:1rem}
+}
+@media(max-width:350px){.stepsbar:not(.joinw .stepsbar) li{font-size:.68rem;padding:.2rem .38rem}.stepsbar:not(.joinw .stepsbar){column-gap:.75rem}}
+@media(max-width:400px){
+  .stepsbar:not(.joinw .stepsbar){column-gap:.8rem}
+  .stepsbar:not(.joinw .stepsbar) li{font-size:.7rem;padding:.18rem .42rem}
+  .stepsbar:not(.joinw .stepsbar) li+li::before{left:-.68rem}
+}

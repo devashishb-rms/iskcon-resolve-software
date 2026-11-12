@@ -48,3 +48,11 @@ test('live code does not depend on names that only the demo-only scripts define'
   }
   assert.deepEqual([...new Set(used)], []);
 });
+
+test('no AI assistant or vendor name appears anywhere the website or its data files can serve it', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]);
+  const files = ['public', 'server', 'locales', 'scripts', 'deploy'].flatMap(d => walk(path.join(root, d))).concat(path.join(root, 'server.js'));
+  const rx = /claude|sonnet|fable|anthropic/i, hits = files.filter(f => !/\.(png|jpg|ico|db)$/.test(f) && rx.test(fs.readFileSync(f, 'utf8')));
+  assert.deepStrictEqual(hits, [], 'remove the name from: ' + hits.join(', '));
+});

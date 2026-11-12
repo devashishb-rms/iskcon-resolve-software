@@ -15,19 +15,19 @@
   "t": "Piénsalo",
   "s": "draft",
   "h": "1379df69",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_serve": {
   "t": "Servir como ombuds",
   "s": "draft",
   "h": "a08e93e9",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_contact": {
   "t": "Contáctenos",
   "s": "draft",
   "h": "98b67063",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "hero_h": {
   "t": "Un lugar para pensarlo con calma.",
@@ -183,24 +183,24 @@
   "t": "Las conversaciones son gratuitas, se hacen por vídeo y están disponibles en varios idiomas con ombudspersonas de todo el mundo.",
   "s": "draft",
   "h": "294bd660",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_see": {
   "t": "Todo el panel, con unas palabras de cada persona sobre su forma de trabajar. Elija a quien le parezca adecuado.",
   "s": "draft",
   "h": "72d6c75f",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_narrow": {
   "t": "Tres preguntas sobre el idioma, dónde se encuentra y con quién prefiere hablar. Le mostraremos a las personas que encajan.",
   "s": "draft",
   "h": "77515057",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_login": {
   "t": "Acceso para ombuds",
   "s": "draft",
   "h": "743b2d7d",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  }
 }

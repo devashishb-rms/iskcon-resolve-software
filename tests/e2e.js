@@ -48,6 +48,9 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
     const strip = page.locator('#ustrip'); assert.ok(await strip.isVisible());
     assert.ok((await strip.boundingBox()).height < 50, 'notice stays on one line');
     await page.locator('.ustrip-x').click(); assert.strictEqual(await strip.count(), 0);
+    await page.evaluate(() => { location.hash = '#how'; }); await page.waitForSelector('h1'); await page.evaluate(() => { location.hash = '#home'; }); await page.waitForSelector('.info-btn');
+    assert.strictEqual(await page.locator('#ustrip').count(), 0, 'stays dismissed while navigating');
+    loaded = false; await page.reload(); await page.waitForSelector('#ustrip'); loaded = true; assert.ok(await page.locator('#ustrip').isVisible(), 'comes back after a refresh');
   });
 
   await test('top navigation has five items and only the first is a styled button', async () => {

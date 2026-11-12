@@ -1,20 +1,29 @@
 /* ===== Visitor site ===== */
+/* The one header, used by every page: visitor pages and the staff screens (sign in, workspace, admin) alike, so the menu never changes shape.
+   o.login: highlight "Ombuds login"; o.strip: show the urgent notice; o.right: replaces the language selector (signed-in staff: name and Sign out). */
+function siteHeader(r,o={}){
+  const lg=!!(LIVE&&(o.login||r==='signin'));
+  const items=[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('');
+  const login=LIVE?`<a href="#signin" class="navlogin btn primary sm ${lg?'on':''}" ${lg?'aria-current="page"':''}>${t('nav_login')}</a>`:'';
+  const right=o.right||`<label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>`;
+  const strip=o.strip&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:'';
+  return `<header class="site"><div class="wrap bar">
+    <a class="brand" href="#home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>ISKCON</b> <span>RESOLVE</span></span></a>
+    <nav class="main" aria-label="Main">${items}${login}</nav>${right}
+  </div>${strip}</header>`}
 function siteView(r){
   const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:()=>pSurvey(),survey3:()=>pSurvey('threeweek')};
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
   const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, they are drafts not yet reviewed by a language owner, and the confidentiality wording stays in English until it has been translated and reviewed by a person. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
-  return `<header class="site"><div class="wrap bar">
-    <a class="brand" href="#home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>ISKCON</b> <span>RESOLVE</span></span></a>
-    <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}${LIVE?`<a href="#signin" class="navlogin btn primary sm">${t('nav_login')}</a>`:''}</nav>
-    <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
-  </div>${r!=='urgent'&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:''}</header>
+  return `${siteHeader(r,{strip:r!=='urgent'})}
   <main class="page vis"><div class="wrap">${note}${body}</div></main>
   <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a><p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
 }
 
 /* ---------- Home (spec 5.1) ---------- */
-const stripGone=()=>{try{return sessionStorage.getItem('stripGone')==='1'}catch(e){return false}};
-ACT.closeStrip=()=>{try{sessionStorage.setItem('stripGone','1')}catch(e){};const e=$('#ustrip');if(e)e.remove()};
+/* The urgent notice returns on every fresh load or refresh, but once dismissed it stays hidden while the visitor moves between pages (the flag lives in memory only, so a reload clears it). */
+let stripDismissed=false;const stripGone=()=>stripDismissed;
+ACT.closeStrip=()=>{stripDismissed=true;const e=$('#ustrip');if(e)e.remove()};
 ACT.togglePromise=a=>{const w=$('#promise'),on=!w.classList.contains('open');w.classList.toggle('open',on);a.setAttribute('aria-expanded',on)};
 document.addEventListener('click',e=>{const w=document.getElementById('promise');if(w&&w.classList.contains('open')&&!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('.info-btn');if(b)b.setAttribute('aria-expanded','false')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('promise');if(w)w.classList.remove('open')}});

@@ -6,7 +6,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { createServer } = require('../server.js');
 const D = require('../server/db');
-const out = process.argv[2] || '/private/tmp/claude-501/shots';
+const out = process.argv[2] || require('path').join(require('os').tmpdir(), 'resolve-shots');
 fs.mkdirSync(out, { recursive: true });
 (async () => {
   const server = createServer({ dbPath: ':memory:', quiet: true, mailer: { send: async () => { } } });

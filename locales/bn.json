@@ -15,19 +15,19 @@
   "t": "নিজে ভেবে দেখুন",
   "s": "draft",
   "h": "1379df69",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_serve": {
   "t": "ওম্বাড্স হিসেবে সেবা করুন",
   "s": "draft",
   "h": "a08e93e9",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_contact": {
   "t": "যোগাযোগ করুন",
   "s": "draft",
   "h": "98b67063",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "hero_h": {
   "t": "ভেবে দেখার জন্য একটি জায়গা।",
@@ -183,24 +183,24 @@
   "t": "কথোপকথন বিনামূল্যে, ভিডিওতে হয়, এবং বিশ্বজুড়ে ওম্বাডদের কাছ থেকে একাধিক ভাষায় পাওয়া যায়।",
   "s": "draft",
   "h": "294bd660",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_see": {
   "t": "পুরো প্যানেল, প্রত্যেকে কীভাবে কাজ করেন সে সম্পর্কে তাঁদের কয়েকটি কথা সহ। যাঁকে ঠিক মনে হয় তাঁকে বেছে নিন।",
   "s": "draft",
   "h": "72d6c75f",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_narrow": {
   "t": "ভাষা, আপনি কোথায় আছেন এবং কার সঙ্গে কথা বলতে চান, এই নিয়ে তিনটি প্রশ্ন। আমরা আপনাকে উপযুক্ত মানুষদের দেখাব।",
   "s": "draft",
   "h": "77515057",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_login": {
   "t": "ওম্বাড্স লগইন",
   "s": "draft",
   "h": "743b2d7d",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  }
 }

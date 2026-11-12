@@ -15,19 +15,19 @@
   "t": "ख़ुद सोचें",
   "s": "draft",
   "h": "1379df69",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_serve": {
   "t": "ओम्बड्स के रूप में सेवा करें",
   "s": "draft",
   "h": "a08e93e9",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_contact": {
   "t": "हमसे संपर्क करें",
   "s": "draft",
   "h": "98b67063",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "hero_h": {
   "t": "सोचने-समझने के लिए एक जगह।",
@@ -183,24 +183,24 @@
   "t": "बातचीत निःशुल्क है, वीडियो पर होती है, और दुनिया भर के ओम्बड्स से कई भाषाओं में उपलब्ध है।",
   "s": "draft",
   "h": "294bd660",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_see": {
   "t": "पूरा पैनल, हर व्यक्ति के काम करने के तरीक़े के बारे में उनके कुछ शब्दों के साथ। जो ठीक लगे, उसे चुनें।",
   "s": "draft",
   "h": "72d6c75f",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_narrow": {
   "t": "भाषा, आप कहाँ हैं, और आप किससे बात करना चाहेंगे, इस बारे में तीन प्रश्न। हम आपको उपयुक्त लोग दिखाएँगे।",
   "s": "draft",
   "h": "77515057",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_login": {
   "t": "ओम्बड्स लॉगिन",
   "s": "draft",
   "h": "743b2d7d",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  }
 }

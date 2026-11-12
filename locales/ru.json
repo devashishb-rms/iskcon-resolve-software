@@ -15,19 +15,19 @@
   "t": "Обдумать самому",
   "s": "draft",
   "h": "1379df69",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_serve": {
   "t": "Служить омбудсменом",
   "s": "draft",
   "h": "a08e93e9",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_contact": {
   "t": "Связаться с нами",
   "s": "draft",
   "h": "98b67063",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "hero_h": {
   "t": "Место, где можно всё обдумать.",
@@ -183,24 +183,24 @@
   "t": "Беседы бесплатны, проходят по видео и доступны на нескольких языках с омбудсменами по всему миру.",
   "s": "draft",
   "h": "294bd660",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_see": {
   "t": "Вся панель, с несколькими словами от каждого о том, как он работает. Выберите того, кто вам подходит.",
   "s": "draft",
   "h": "72d6c75f",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "door_narrow": {
   "t": "Три вопроса о языке, о том, где вы находитесь, и с кем вам хотелось бы поговорить. Мы покажем подходящих людей.",
   "s": "draft",
   "h": "77515057",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  },
  "nav_login": {
   "t": "Вход для омбудсменов",
   "s": "draft",
   "h": "743b2d7d",
-  "by": "machine draft (Claude), not reviewed"
+  "by": "machine draft, not reviewed"
  }
 }
