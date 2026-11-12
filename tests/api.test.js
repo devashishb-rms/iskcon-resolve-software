@@ -1631,3 +1631,98 @@ test('migration runner: steps apply once and in order, an existing database is b
   }
   db.close();
 });
+
+test('administrators: actions are logged without any visitor data, only administrators can read the log, and an idle session expires', async () => {
+  assert.equal(
+    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status,
+    200
+  );
+  const inv = await as('admin', 'POST', '/api/admin/invite', {
+    name: 'Audit Person',
+    email: 'audit.person@example.org',
+  });
+  assert.equal(inv.status, 200);
+  await as('admin', 'GET', '/api/admin/ombuds');
+  await as('admin', 'POST', '/api/admin/settings', { key: 'survey_variant', value: 'ten' });
+  const log = await as('admin', 'GET', '/api/admin/audit');
+  assert.equal(log.status, 200);
+  const acts = log.body.entries.map(e => e.action);
+  for (const a of ['sign_in', 'invite', 'view_panel', 'change_setting']) assert.ok(acts.includes(a), 'logged: ' + a);
+  const invited = log.body.entries.find(e => e.action === 'invite');
+  assert.equal(invited.target, inv.body.id);
+  assert.equal(invited.who, 'Project Manager');
+  assert.equal(invited.target_name, 'Audit Person');
+  assert.ok(!acts.includes('view_audit'), 'reading the log is not itself logged');
+  // nothing but who, what, to whom and when is ever stored
+  assert.deepEqual(
+    db
+      .prepare('PRAGMA table_info(audit_log)')
+      .all()
+      .map(c => c.name),
+    ['id', 'at', 'staff_id', 'action', 'target']
+  );
+  // an ombuds cannot read it, and an ombuds's own actions are not logged
+  db.prepare(
+    "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('utest8','o8@example.org',?,'ombuds','live','Eight',?)"
+  ).run(D.hashPassword('eight ombuds password'), Date.now());
+  assert.equal(
+    (await call('POST', '/api/login', { email: 'o8@example.org', password: 'eight ombuds password' })).status,
+    200
+  );
+  assert.equal((await call('GET', '/api/admin/audit', null, true)).status, 403);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE staff_id='utest8'").get().n, 0);
+  // idle: the administrator is signed out after 12 hours without use; the ombuds is not
+  db.prepare('UPDATE sessions SET seen=? WHERE staff_id=?').run(Date.now() - 13 * 3600e3, 'utest8');
+  assert.equal(
+    (await call('GET', '/api/me', null, true)).status,
+    200,
+    'an ombuds session is not subject to the administrators idle limit'
+  );
+  db.prepare("UPDATE sessions SET seen=? WHERE staff_id='pm1'").run(Date.now() - 13 * 3600e3);
+  const before = db.prepare("SELECT COUNT(*) n FROM sessions WHERE staff_id='pm1'").get().n;
+  assert.equal((await as('admin', 'GET', '/api/admin/audit')).status, 401, 'idle administrator session has expired');
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM sessions WHERE staff_id='pm1'").get().n,
+    before - 1,
+    'and that session row is gone'
+  );
+  // old entries are removed by the nightly job
+  db.prepare('INSERT INTO audit_log(at,staff_id,action) VALUES(?,?,?)').run(Date.now() - 401 * 86400e3, 'pm1', 'old');
+  server.api.purge();
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='old'").get().n, 0);
+});
+
+test('request log: one JSON line per API request with no identity in it; the health check reports the schema version', async () => {
+  const out = [],
+    orig = process.stdout.write;
+  const { createServer: mk } = require('../server.js');
+  const s2 = mk({ dbPath: ':memory:', formsFile: EMPTY_FORMS }); // not quiet: logging on
+  await new Promise(r => s2.listen(0, '127.0.0.1', r));
+  process.stdout.write = chunk => {
+    out.push(String(chunk));
+    return true;
+  };
+  try {
+    const base2 = 'http://127.0.0.1:' + s2.address().port;
+    const h = await fetch(base2 + '/api/health', {
+      headers: { 'X-Forwarded-For': '203.0.113.9', Cookie: 'rs=secretvalue' },
+    });
+    const j = await h.json();
+    assert.equal(j.schema, D.MIGRATIONS[D.MIGRATIONS.length - 1].v);
+    assert.match(h.headers.get('x-request-id'), /^[0-9a-f]{12}$/);
+    await fetch(base2 + '/api/photo?id=o1&token=abcdefghijklmnopqrstuvwxyz');
+    await new Promise(r => setTimeout(r, 50));
+  } finally {
+    process.stdout.write = orig;
+    s2.close();
+  }
+  const lines = out
+    .filter(c => c.startsWith('{"t":'))
+    .map(c => JSON.parse(c))
+    .filter(l => l.evt === 'req');
+  assert.equal(lines.length, 2);
+  assert.deepEqual(Object.keys(lines[0]).sort(), ['evt', 'm', 'ms', 'p', 'rid', 's', 't']);
+  const all = out.join('');
+  for (const secret of ['203.0.113.9', 'secretvalue', 'abcdefghijklmnopqrstuvwxyz', 'token='])
+    assert.ok(!all.includes(secret), 'the log never holds: ' + secret);
+});

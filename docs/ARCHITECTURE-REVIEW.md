@@ -1,3 +1,23 @@
+# Progress since the review (13 Nov 2026)
+
+| ID | Finding | Status |
+|---|---|---|
+| H4 | Hard to maintain: dense, global, unlinted, no CI | **Mostly done.** Code formatted with Prettier (longest line in `visitor.js` 2,759 to 855 characters); ESLint with a cross-file global check that reads the shared browser scope from the code; `npm run check` runs everything; GitHub Actions workflow added (not yet seen running on GitHub); `api.js` (1,800 lines) split into `server/api/` (shared kit plus seven route files). Still open: ES modules for the front end, and splitting the largest page templates |
+| M4 | Light schema constraints, few indexes | **Partly done.** Nine indexes added (migration 3). Foreign keys and CHECK constraints are not added: SQLite needs a table rebuild for that, and several tables are deliberately unlinked for privacy |
+| M5 | Minimal migration framework | **Done.** Ordered steps, an automatic copy of the database first, each step in its own transaction, rolled back and refused to start on failure; tested |
+| M10 | Observability is `console.log` | **Done for requests.** One JSON line per API request (id, method, route, status, time) that provably never holds an IP, query string, cookie or token; `X-Request-Id` header; health check reports schema version. Still open: error tracking and metrics |
+| S2 | No audit trail | **Done.** `audit_log` records which administrator did what to whom and when (never visitor data), shown in Admin > Activity, kept 400 days |
+| S3 | Sessions last 7 days, no idle timeout | **Partly done.** Project Manager and Director are signed out after 12 hours idle. Still open: "sign out everywhere", a new-device alert |
+| S14 | Stored script injection mitigated but untested | **Done for the main screens.** A browser test puts HTML into names, biographies and offers and checks nothing becomes page elements on the visitor panel, the admin panel or the offers list |
+| M2/M3 | Logic spread across layers; implicit state machines | Not started |
+| M6 | Fixed UTC offsets instead of time zones | Not started |
+| M7 | Localisation about 10% done | Framework built earlier; text not yet moved into it |
+| M1 | HTML built by string concatenation | Not changed; now covered by the hostile-input test above |
+| H1, H2, H3 | Off-server backup, monitoring, security review | Health check and an on-server watchdog done; S3 copy needs a bucket; no external review yet |
+| S1, S4, S5, S6 | Admin second factor, automatic OS updates, nginx limits, backup encryption | Not started (need decisions or server access) |
+
+---
+
 # Architecture and design review (13 Nov 2026)
 
 Scope: the whole repository as of commit 82474eb. Method: read the code, measured size and coupling, compared against common practice. Severity: **H** fix before real users / scale, **M** fix within a few months, **L** nice to have.

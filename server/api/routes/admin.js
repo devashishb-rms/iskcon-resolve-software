@@ -27,6 +27,14 @@ module.exports = function register(kit) {
     photoOut,
     db,
   } = kit;
+  route('GET', '/api/admin/audit', req => {
+    requireAdmin(req);
+    return {
+      entries: q(
+        'SELECT a.at, a.action, a.target, s.name AS who, t.name AS target_name FROM audit_log a LEFT JOIN staff s ON s.id=a.staff_id LEFT JOIN staff t ON t.id=a.target ORDER BY a.id DESC LIMIT 300'
+      ).all(),
+    };
+  });
 
   route('POST', '/api/admin/invite', async (req, b, ctx) => {
     requireAdmin(req);

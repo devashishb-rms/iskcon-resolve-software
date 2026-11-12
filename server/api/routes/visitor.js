@@ -36,7 +36,7 @@ module.exports = function register(kit) {
     // answers only if the database is readable; an uptime monitor can alert on anything but "ok":true. Returns no identity or counts.
     try {
       q('SELECT COUNT(*) AS n FROM staff').get();
-      return { ok: true, live: true, db: 'ok' };
+      return { ok: true, live: true, db: 'ok', schema: q('PRAGMA user_version').get().user_version };
     } catch (e) {
       throw new HttpError(503, 'database not available', 'health');
     }

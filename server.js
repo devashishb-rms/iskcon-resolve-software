@@ -30,6 +30,7 @@ const headersFor = live => ({
 });
 const LIVE_META = '<meta name="resolve-live" content="1">';
 const zlib = require('zlib');
+const { newId, line } = require('./server/log');
 const gzCache = new Map(); // compressed copy of each text file, rebuilt when the file changes
 /* Live mode only: the page's separate scripts are combined into one file, served at /app.js?v=<hash>, and marked cacheable for a year
    (the hash changes whenever any file changes). That turns about 14 requests into 3 on a first visit and none for the scripts on a repeat visit.
@@ -109,6 +110,13 @@ function createServer(opts = {}) {
     }
 
     if (live && pathname.startsWith('/api/')) {
+      const rid = newId(),
+        t0 = Date.now();
+      res.setHeader('X-Request-Id', rid);
+      if (!opts.quiet)
+        res.on('finish', () =>
+          line('req', { rid, m: req.method, p: pathname, s: res.statusCode, ms: Date.now() - t0 })
+        );
       const secure = (req.headers['x-forwarded-proto'] || '') === 'https' || !!req.socket.encrypted;
       const trustProxy =
         req.socket.remoteAddress === '127.0.0.1' ||

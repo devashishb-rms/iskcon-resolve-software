@@ -7,6 +7,7 @@ const COUNTER_RX =
   /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
 
 const SESSION_MS = 7 * 24 * 3600e3;
+const ADMIN_IDLE_MS = 12 * 3600e3; // the Project Manager and Director are signed out after 12 hours without use
 
 const SEND_BACK_REASONS = [
   'Please shorten your introduction',
@@ -63,6 +64,7 @@ module.exports = {
   PII_RX,
   COUNTER_RX,
   SESSION_MS,
+  ADMIN_IDLE_MS,
   SEND_BACK_REASONS,
   INVITE_DAYS,
   CONCERN_CATS,

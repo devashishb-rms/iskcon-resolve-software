@@ -905,6 +905,7 @@ function adminView() {
     tabs = [
       ['review', `Review${waiting.length ? ` (${waiting.length})` : ''}`],
       ['interest', `Interest${ni ? ` (${ni})` : ''}`],
+      ['audit', 'Activity'],
       ['panel', 'The panel'],
       ['cover', 'Coverage'],
       ['reports', 'Reports'],
@@ -916,14 +917,15 @@ function adminView() {
    <div class="row"><span class="chip ok">${L.filter(o => o.status === 'live').length} live</span><span class="chip brand">${n('invited')} invited</span><span class="chip warn">${waiting.length} waiting for approval</span><span class="chip">${n('paused')} on a break</span></div>
    ${A.msg ? `<div class="callout ok" role="status">${esc(A.msg)}</div>` : ''}
    <div class="tabs" role="tablist" aria-label="Admin">${tabs.map(([k, t]) => `<button role="tab" id="adt-${k}" aria-selected="${A.tab === k}" class="${A.tab === k ? 'on' : ''}" data-act="adTab" data-t="${k}">${t}</button>`).join('')}</div>
-   <div role="tabpanel">${A.tab === 'review' ? adReview(waiting) : A.tab === 'interest' ? adInterest() : A.tab === 'panel' ? adPanel(L) : A.tab === 'cover' ? adCover() : A.tab === 'options' ? adOptions() : A.tab === 'reports' ? adReports() : A.tab === 'access' ? adAccess() : adInvite()}</div></div>`;
+   <div role="tabpanel">${A.tab === 'review' ? adReview(waiting) : A.tab === 'interest' ? adInterest() : A.tab === 'audit' ? adAudit() : A.tab === 'panel' ? adPanel(L) : A.tab === 'cover' ? adCover() : A.tab === 'options' ? adOptions() : A.tab === 'reports' ? adReports() : A.tab === 'access' ? adAccess() : adInvite()}</div></div>`;
 }
 ACT.adTab = a => {
   LV2.ad.tab = a.dataset.t;
   LV2.ad.msg = '';
   LV.focusId = 'adt-' + a.dataset.t;
   render();
-  if (a.dataset.t === 'interest' || a.dataset.t === 'review') loadAdmin();
+  if (['interest', 'review', 'panel'].includes(a.dataset.t)) loadAdmin();
+  if (a.dataset.t === 'audit') loadAudit();
 }; // new offers and submissions arrive while the panel is open
 ACT.adReload = async () => {
   LV2.ad.loadErr = '';
@@ -1033,6 +1035,47 @@ ACT.adSet = async a => {
   }
   render();
 };
+const AUDIT_LABELS = {
+  sign_in: 'Signed in',
+  view_panel: 'Opened the panel (legal names are visible there)',
+  view_photo: 'Viewed a photograph',
+  invite: 'Invited',
+  reinvite: 'Sent an invitation again to',
+  decline_offer: 'Declined an offer to serve',
+  approve: 'Approved the profile of',
+  send_back: 'Sent back the profile of',
+  pause: 'Paused',
+  resume: 'Resumed',
+  change_setting: 'Changed the setting',
+  set_mentor: 'Set the mentor of',
+  mentor_flag: 'Marked a mentor flag for',
+  promote: 'Promoted',
+  offboard: 'Offboarded',
+  access_review: 'Completed the quarterly access review',
+};
+async function loadAudit() {
+  const A = LV2.ad;
+  try {
+    A.audit = (await api('/admin/audit')).entries;
+  } catch (e) {
+    A.msg = e.message;
+  }
+  render();
+}
+function adAudit() {
+  const L = LV2.ad.audit;
+  if (!L) return loadingBlock('Loading');
+  return `<div class="stack" style="max-width:820px"><p class="muted">What the Project Manager and Director have done on this site: who, what, to whom, and when. It never contains anything a visitor said or booked, and entries are removed after 400 days.</p>
+   ${
+     L.length
+       ? `<div class="card scroll"><table class="kept"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${L.map(
+           e =>
+             `<tr><td class="small">${new Date(e.at).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(e.who || 'Someone')}</td><td>${esc(AUDIT_LABELS[e.action] || e.action)}${e.target_name ? ' <b>' + esc(e.target_name) + '</b>' : e.target ? ' <span class="muted">' + esc(e.target) + '</span>' : ''}</td></tr>`
+         ).join('')}</tbody></table></div>`
+       : '<div class="card"><p class="muted">Nothing recorded yet.</p></div>'
+   }</div>`;
+}
+
 function adInterest() {
   const L = LV2.ad.interest || [],
     lang = k => LANGS[k] || k,

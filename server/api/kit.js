@@ -10,7 +10,7 @@ const M = require('../mail');
 const E = require('../emails');
 const C = require('../crypto');
 const SET = require('../settings').makeSettings;
-const { SESSION_MS, INVITE_DAYS, HttpError, bad, readJson } = require('./shared');
+const { SESSION_MS, INVITE_DAYS, HttpError, bad, readJson, ADMIN_IDLE_MS } = require('./shared');
 
 function createKit(db, opts = {}) {
   const ref = D.loadReference();
@@ -275,6 +275,7 @@ function createKit(db, opts = {}) {
     q("DELETE FROM contact_details WHERE contact_m IN (SELECT m FROM contacts WHERE state='generalised')").run(); // belt and braces
     q("DELETE FROM email_jobs WHERE state<>'pending' AND due < ?").run(now - 30 * A.DAY);
     q('DELETE FROM sessions WHERE exp < ?').run(now);
+    q('DELETE FROM audit_log WHERE at < ?').run(now - 400 * A.DAY);
     q('DELETE FROM interest WHERE created < ?').run(now - 90 * A.DAY); // an offer to serve is kept 90 days at most
     return rows.length;
   }
@@ -297,7 +298,15 @@ function createKit(db, opts = {}) {
     const s = q('SELECT * FROM sessions WHERE h=? AND exp>?').get(D.sha(sid), Date.now());
     if (!s) return null;
     const u = staffById(s.staff_id);
-    return u && u.status !== 'closed' ? u : null;
+    if (!u || u.status === 'closed') return null;
+    const now = Date.now(),
+      last = s.seen || s.exp - SESSION_MS;
+    if (['pm', 'director'].includes(u.role) && now - last > ADMIN_IDLE_MS) {
+      q('DELETE FROM sessions WHERE h=?').run(s.h); // idle too long: sign in again
+      return null;
+    }
+    if (now - last > 60e3) q('UPDATE sessions SET seen=? WHERE h=?').run(now, s.h);
+    return u;
   }
 
   function requireUser(req) {
@@ -333,8 +342,49 @@ function createKit(db, opts = {}) {
   /* ---------- the routes ---------- */
   const R = {};
 
+  /* The administrators' activity log: who did what, to which person, and when. It records the action and the staff id acted on, nothing else:
+     never a visitor, never what anyone wrote. Listed here, in one place, so that adding an administrative action means adding a line. */
+  const AUDITED = {
+    'POST /api/login': 'sign_in',
+    'GET /api/admin/ombuds': 'view_panel',
+    'GET /api/admin/photo': 'view_photo',
+    'POST /api/admin/invite': 'invite',
+    'POST /api/admin/reinvite': 'reinvite',
+    'POST /api/admin/interest/remove': 'decline_offer',
+    'POST /api/admin/approve': 'approve',
+    'POST /api/admin/sendback': 'send_back',
+    'POST /api/admin/pause': 'pause',
+    'POST /api/admin/resume': 'resume',
+    'POST /api/admin/settings': 'change_setting',
+    'POST /api/admin/mentor': 'set_mentor',
+    'POST /api/admin/mentor-flag': 'mentor_flag',
+    'POST /api/admin/promote': 'promote',
+    'POST /api/admin/offboard': 'offboard',
+    'POST /api/admin/access-review': 'access_review',
+  };
+  function writeAudit(req, action, body, out) {
+    const who = action === 'sign_in' ? out && out.user : sessionUser(req);
+    if (!who || !['pm', 'director'].includes(who.role)) return; // only administrators' actions are logged
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const t = String(
+      (body && (body.id || body.key)) || (out && typeof out.id === 'string' && out.id) || sp.get('id') || ''
+    ).slice(0, 60);
+    q('INSERT INTO audit_log(at,staff_id,action,target) VALUES(?,?,?,?)').run(Date.now(), who.id, action, t || null);
+  }
   const route = (method, p, fn) => {
-    R[method + ' ' + p] = fn;
+    const key = method + ' ' + p,
+      action = AUDITED[key];
+    R[key] = action
+      ? async (req, b, ctx, res) => {
+          const out = await fn(req, b, ctx, res);
+          try {
+            writeAudit(req, action, b, out);
+          } catch (e) {
+            console.error('[audit]', e.message); // never let the log break the action
+          }
+          return out;
+        }
+      : fn;
   };
 
   /* ====================== onboarding ======================

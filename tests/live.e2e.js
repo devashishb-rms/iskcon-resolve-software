@@ -437,6 +437,59 @@ async function test(name, fn) {
     assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   });
 
+  await test('hostile text in names, biographies and offers is shown as plain text on every screen and never becomes markup', async () => {
+    const evil = '<img src=x onerror="window.__pwned=1"><b>bold</b><script>window.__pwned=2</script>';
+    const old = server.db.prepare("SELECT name, bio, city, temple, seva FROM staff WHERE id='o12'").get();
+    server.db
+      .prepare("UPDATE staff SET name=?, bio=?, city=?, temple=?, seva=? WHERE id='o12'")
+      .run('Mal ' + evil, 'Bio ' + evil, 'City ' + evil, 'Temple ' + evil, 'Seva ' + evil);
+    server.db
+      .prepare('INSERT INTO interest(id,created,name,email,langs,loc,note) VALUES(?,?,?,?,?,?,?)')
+      .run('ievil', Date.now(), evil, 'evil@example.org', '["en"]', 'inN', evil);
+    const inspect = async (pg, label) => {
+      const r = await pg.evaluate(() => ({
+        img: document.querySelectorAll('img[src="x"]').length,
+        bold: [...document.querySelectorAll('#app b')].filter(e => e.textContent === 'bold').length,
+        script: [...document.querySelectorAll('#app script')].length,
+        pwned: window.__pwned,
+        lit: document.body.innerText.includes('<img src=x'),
+      }));
+      assert.equal(r.img + r.bold + r.script, 0, label + ': nothing was turned into page elements');
+      assert.equal(r.pwned, undefined, label + ': nothing ran');
+      return r;
+    };
+    try {
+      const v = await newPage();
+      await v.goto(base + '#book');
+      await v.click('[data-act=door][data-d=browse]');
+      await v.waitForSelector('.profile');
+      await inspect(v, 'visitor panel');
+      await admin.goto(base + '#admin');
+      await admin.waitForSelector('text=Ombuds onboarding');
+      await admin.click('#adt-panel');
+      await admin.waitForSelector('text=Mal ');
+      assert.ok((await inspect(admin, 'admin panel')).lit, 'the text itself is visible, as text');
+      await admin.click('#adt-interest');
+      await admin.waitForSelector('text=evil@example.org');
+      assert.ok((await inspect(admin, 'admin interest list')).lit, 'the offer is visible, as text');
+    } finally {
+      server.db
+        .prepare("UPDATE staff SET name=?, bio=?, city=?, temple=?, seva=? WHERE id='o12'")
+        .run(old.name, old.bio, old.city, old.temple, old.seva);
+      server.db.prepare("DELETE FROM interest WHERE id='ievil'").run();
+    }
+  });
+
+  await test('Activity tab: the Project Manager sees what administrators did, and nothing about visitors', async () => {
+    await admin.goto(base + '#admin');
+    await admin.waitForSelector('text=Ombuds onboarding');
+    await admin.click('#adt-audit');
+    await admin.waitForSelector('[role=tabpanel] table.kept');
+    const txt = await admin.locator('[role=tabpanel]').innerText();
+    assert.ok(/Signed in/.test(txt) && /Invited/.test(txt) && /Opened the panel/.test(txt));
+    assert.ok(!/anonymous-user|contact-\d/.test(txt), 'no visitor identifiers');
+  });
+
   await test('Options tab: the survey and mentor switches are listed; choices not built yet are shown but disabled', async () => {
     await admin.goto(base + '#admin');
     await admin.waitForSelector('text=Ombuds onboarding');
