@@ -19,7 +19,9 @@
 
 **Survey decision (user, 12 Nov):** build BOTH survey options and keep them handy to switch between; the sponsor will choose later. Option 1 = the current 10-question Ombuds Services Survey. Option 2 = the spec's end-of-call survey (4 fields) + three-week survey (15 fields + optional comment). Plan: survey questions as data, one setting `survey_variant` (`ten` or `spec`), a switch on the Project Manager's admin panel, anonymous and unlinked to bookings in both; emails link to whichever is active. **Needs from the user: the 19 questions for option 2** (not in the DOCX; they are in the companion 'Forms and reports' document).
 
-**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (no-JavaScript requirement, mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
+**No-JavaScript decision (user, 12 Nov):** NOT a launch requirement. The no-JS booking path is dropped; acceptance test 4 is waived; keep the "needs JavaScript" message and do the 3G performance pass. Estimate reduced by about 5 to 7 days.
+
+**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
 
 ---
 

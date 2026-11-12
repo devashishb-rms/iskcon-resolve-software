@@ -66,7 +66,7 @@ Legend: ✅ done and tested · 🟡 partly · ❌ not done · ⛔ out of scope (
 | Fonts for four scripts (Noto) | 🟡 | Font stacks listed; not bundled or tested per script |
 | WCAG 2.2 AA; screen-reader pass; 200% zoom | 🟡 | Good base (focus, labels, 44 px targets, live regions). **No audit yet** |
 | Under 2 s on 3G | ❓ | About 230 KB of script, probably fine. **Not measured** |
-| **Works without JavaScript** | ❌ | The app is a client-side app and needs JS. The spec says every step must be completable or degrade legibly. Needs a server-rendered fallback for at least the core booking path |
+| **Works without JavaScript** | ⚪ waived | The app is a client-side app and needs JS. The spec says every step must be completable or degrade legibly. Needs a server-rendered fallback for at least the core booking path |
 | 18 px text, pinch-zoom allowed | ✅ | Tested |
 | What not to build: no case management, no returning-visitor view, no AI, no visitor login, no identifying analytics | ✅ | Honoured |
 
@@ -105,7 +105,7 @@ Legend: ✅ done and tested · 🟡 partly · ❌ not done · ⛔ out of scope (
 | 1 | Records structure protected | ✅ fixed schema, no free text columns |
 | 2 | No figure below five in reports | ❌ live reports missing |
 | 3 | Loads under 2 s on old Android, 3G | ❓ unmeasured |
-| 4 | Complete a booking with JavaScript off | ❌ |
+| 4 | Complete a booking with JavaScript off | ⚪ waived by the user |
 | 5 | Recording unavailable | ⛔ Workspace/Meet setting |
 | 6 | No network request while answering questions | ✅ automated |
 | 7 | No key between survey store and bookings | ✅ automated |
@@ -127,7 +127,7 @@ Units are **working days for one experienced developer** (my own pace is faster 
 |---|---|---|---|
 | 1 | Optional visitor contact + emails (SES, 3 templates, plain subject, 30-day contact purge, bounce-safe) | 5 to 7 | Decision 1; SES set-up by you |
 | 2 | Full localisation: externalise ~all strings, five locales + URL paths, fonts, expansion, localised dates, consent-copy release gate, Russian walkthrough | 9 to 13 | Translations from your language owners |
-| 3 | No-JavaScript booking path (server-rendered core flow) + 3G performance pass | 6 to 9 | |
+| 3 | ~~No-JavaScript booking path~~ **dropped by the user (not a launch requirement)**. Keep only: measure and tune the 3G load time on a real old Android, and keep the existing "this needs JavaScript" message | 1 to 2 | |
 | 4 | Accessibility: automated scan in build, keyboard pass, screen-reader test, 200% zoom fixes | 3 to 5 | A person with a screen reader for the final pass |
 | 5 | Live records: cases and conversations, closing form, mentor prompt, risk rule, wellbeing flag, "same visitor" linking | 8 to 11 | Taxonomy update (#9) |
 | 6 | Live reports: capacity dashboard, funnel review, annual report with query-level suppression, safe report views, "cannot say" list | 7 to 10 | #5 |
@@ -140,7 +140,7 @@ Units are **working days for one experienced developer** (my own pace is faster 
 | 13 | Google Meet links and Google sign-in set up and tested end to end | 2 | Your Google Cloud steps |
 | 14 | Hardening and operations: restore-tested backups, monitoring, a real domain, log hygiene, rate-limit review, penetration-style review | 3 to 5 | |
 | 15 | Handover: README, codebase handover guide, process notes, credential checklist, the remaining acceptance tests | 3 to 4 | |
-| | **Total** | **~61 to 91 days** | about 12 to 18 weeks for one developer; fewer calendar weeks if two people split #2/#3 from #5 to #8 |
+| | **Total** | **~56 to 84 days** | about 11 to 17 weeks for one developer; fewer calendar weeks if two people split #2/#3 from #5 to #8 |
 
 **What I can realistically do per working session:** one to two workstreams of this table. So roughly **8 to 12 sessions**, with the human-dependent items (translations, SES, Google steps, screen-reader test, sponsor copy) running in parallel on your side.
 
@@ -158,6 +158,6 @@ Units are **working days for one experienced developer** (my own pace is faster 
 1. **Visitor identity (section 1): A, B or C?**
 2. ~~Surveys~~ **Decided:** build both and make it a switch for the sponsor (see STATUS-AND-BACKLOG.md). Still needed: the spec's 19 questions.
 3. **Taxonomy:** adopt the spec's 14 locations and 9 categories? Confirm the three points in spec 3.2.
-4. **No-JavaScript:** is it a hard launch requirement (acceptance test 4)? It is the most expensive architectural item.
+4. ~~No-JavaScript~~ **Decided: not a launch requirement.** Acceptance test 4 (complete a booking with JavaScript off) is therefore waived by the user; the page shows a clear message instead.
 5. **Mentor and trainee tiers:** needed at launch, or later?
 6. **Two-step sign-in:** Google sign-in only (their Google 2-step applies), or build TOTP for password users too?
