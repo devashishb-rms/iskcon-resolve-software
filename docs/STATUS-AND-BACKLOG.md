@@ -45,6 +45,10 @@ Add `?demo` to the address for the old self-contained sandbox.
 ## Decisions made (all final)
 Spec is final · option C (ticket link primary + optional email) · skills matching = ranking only · scope = booking service and records only (Workspace setup out) · 13 locations as listed (spec says 14) · **SSH stays open, sample ombuds stay live (user's choice)** · surveys: build BOTH variants, switchable · no-JavaScript path: NOT required · mentor/trainee tiers: build as OPTIONAL, off by default · two-step sign-in: Google sign-in only, no TOTP.
 
+## Email and Google: verified state (12 Nov, evening)
+- **Booking email is ON and verified on production.** The user added the Gmail app password to `/etc/iskcon-resolve.env`; the service reports `mail:true`; a test message and a real test booking (organisation address as the visitor, then cancelled) both sent; the confirmation went out with the plain subject; the follow-ups were queued and removed on cancel (0 stored addresses afterwards). The booking page now offers the optional "email me my ticket" card.
+- **Google is NOT working yet.** The three `GOOGLE_*` lines and the two `GOOGLE_OAUTH_*` lines in the env file still hold placeholder text (angle brackets), so Meet falls back to private Jitsi links (`invalid_client` in the log) and "Continue with Google" would fail at Google. Fix: put the real values in (docs/SETUP-GOOGLE-AND-EMAIL.md parts B and C), or delete those lines, then `sudo systemctl restart iskcon-resolve`. Until then the sign-in page still shows a "Continue with Google" button that will not work.
+
 ## Waiting on the user
 **Missing from the spec (checked: not in the DOCX, not in the data-collection document in the project folder).** Both are probably in the companion "Forms and reports" document (spec 6.4):
 - The **five `ended_as` values** for the closing form (the spec says enum(5) but never lists them). Blocks the live closing form (item 6).
