@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+/* global axe -- injected into the page by the test */
 /* Automated accessibility scan (WCAG 2.2 AA rules via axe-core) of the main screens, light and dark.
    Run: node tests/a11y.js          Exit code 1 if any violation is found. */
 const fs = require('fs');

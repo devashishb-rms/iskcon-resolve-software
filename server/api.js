@@ -152,6 +152,7 @@ function createApi(db, opts = {}) {
     if (email.length > 120 || !/^[^\s@<>",;:\\]+@[^\s@<>",;:\\]+\.[^\s@<>",;:\\]{2,}$/.test(email))
       throw bad('That does not look like an email address. Check it, or leave it blank.');
     const name = String(c.name || '')
+      // eslint-disable-next-line no-control-regex -- stripping control characters is the point
       .replace(/[\u0000-\u001f\u007f<>]/g, '')
       .trim()
       .slice(0, 60);
@@ -394,7 +395,6 @@ function createApi(db, opts = {}) {
     const contact = mailer ? cleanContact(b.contact) : null; // ignored entirely when email is not set up
     const meet = await createMeeting();
     const token = crypto.randomBytes(16).toString('hex'),
-      now = Date.now(),
       y = new Date().getFullYear();
     let m;
     db.exec('BEGIN');
@@ -755,7 +755,7 @@ function createApi(db, opts = {}) {
     }
   }
   route('POST', '/api/admin/invite', async (req, b, ctx) => {
-    const u = requireAdmin(req);
+    requireAdmin(req);
     const name = String(b.name || '').trim(),
       email = String(b.email || '')
         .trim()

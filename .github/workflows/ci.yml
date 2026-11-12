@@ -1,0 +1,23 @@
+name: CI
+# Runs the whole check on every push and pull request. Same command as on a developer's machine: npm run check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Lint, format, script names, locales, API tests
+        run: npm run check:fast
+      - name: Generated translations file is up to date
+        run: node scripts/i18n.js build && git diff --exit-code public/js/i18n.js
+      - name: Browser tests (demo, live, accessibility)
+        run: npm run test && npm run test:live && npm run test:a11y

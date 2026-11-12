@@ -20,7 +20,9 @@
     "test:locales": "node --test tests/locales.test.js",
     "format": "prettier --write server.js \"server/**/*.js\" \"scripts/*.js\" \"public/js/*.js\" \"public/css/*.css\" \"tests/*.js\"",
     "format:check": "prettier --check server.js \"server/**/*.js\" \"scripts/*.js\" \"public/js/*.js\" \"public/css/*.css\" \"tests/*.js\"",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "check:fast": "npm run lint && npm run format:check && npm run test:scripts && npm run test:locales && npm run test:api",
+    "check": "npm run check:fast && npm run test && npm run test:live && npm run test:a11y"
   },
   "engines": {
     "node": ">=22.13"

@@ -61,7 +61,6 @@ function build() {
       ];
     })
   );
-  const q = o => JSON.stringify(o, null, 1).replace(/\n\s*/g, m => (m.includes('"') ? m : ''));
   const body = ['en', ...LANGS]
     .map(
       l =>
