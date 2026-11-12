@@ -7,7 +7,7 @@ const PR = require('./profile');
 const G = require('./google');
 
 const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
-const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen)_[a-zA-Z]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
+const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
 const SESSION_MS = 7 * 24 * 3600e3;
 const SEND_BACK_REASONS = ['Please shorten your introduction', 'Please add more about your background', 'We could not verify your legal name', 'Please check your languages and levels', 'Please check your time zone and region', 'Something else: the Project Manager will be in touch'];
 const INVITE_DAYS = 14;

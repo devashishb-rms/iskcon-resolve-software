@@ -31,6 +31,26 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     const txt = await v.locator('main').innerText(); assert.ok(/sample entries/i.test(txt)); assert.ok(!/fictional/i.test(await v.locator('footer').innerText()));
   });
 
+  await test('intake: the optional concern question only reorders people; nobody is hidden; skipping changes nothing', async () => {
+    const m = await newPage(); await m.goto(base + '#book'); await m.click('[data-act=door][data-d=narrow]');
+    await m.selectOption('#q1', 'en'); await m.selectOption('#q2', 'eu'); await m.check('input[name=q3][value=np]');
+    await m.waitForSelector('text=Two optional questions');
+    await m.click('[data-act=match]'); await m.waitForSelector('.profile');
+    const plain = await m.locator('.profile h3').allInnerTexts(); assert.equal(await m.locator('.chip.ok:has-text("Has experience")').count(), 0);
+    await m.click('[data-act=backToQ]'); await m.check('input[name=q4][value="4"]'); await m.check('input[name=q5][value=yes]');   // Financial and legal
+    await m.click('[data-act=match]'); await m.waitForSelector('text=Suggested for');
+    const ranked = await m.locator('.profile h3').allInnerTexts();
+    assert.deepEqual([...ranked].sort(), [...plain].sort(), 'same people, nobody hidden');
+    assert.ok(await m.locator('.chip.ok:has-text("Has experience with")').count() >= 1, 'a matching person is flagged');
+    assert.ok(/Kaviraja/.test(ranked[0]), 'the person with that experience comes first: ' + ranked[0]);
+    assert.ok(await m.locator('text=Experience with').count() >= 1, 'experience areas show on profiles');
+    // answers are counted separately and never reach a booking row
+    await m.evaluate(() => liveFlush()); await m.waitForTimeout(300);
+    const ks = server.db.prepare('SELECT k FROM counters').all().map(r => r.k);
+    assert.ok(ks.includes('q_cat_4') && ks.includes('q_first_yes') && ks.includes('q_lang_en'));
+    assert.equal(Object.keys(server.db.prepare('SELECT * FROM contacts LIMIT 1').get() || { m: 1 }).filter(k => /cat|concern|first/.test(k)).length, 0);
+  });
+
   await test('a visitor books a conversation and gets a real ticket with a video link', async () => {
     await v.click('[data-act=choose] >> nth=0'); await v.click('[data-act=conn][data-a=none]');
     await v.click('.slot >> nth=0'); await v.check('input[name=tr][value=no]'); await v.click('[data-act=book]');

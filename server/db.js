@@ -63,20 +63,26 @@ function loadReference() {
 }
 
 const J = v => JSON.stringify(v == null ? null : v);
-const insertStaff = `INSERT INTO staff(id,email,pass,role,status,sample,name,legal,g,reg,utc_off,tz,langs,limit_m,bio,col,skills,domains,yrs,oyrs,seva,temple,city,shown,exr,ext,speaks,tpl,ovr,skip,created)
-  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+const insertStaff = `INSERT INTO staff(id,email,pass,role,status,sample,name,legal,g,reg,utc_off,tz,langs,limit_m,bio,col,skills,domains,yrs,oyrs,seva,temple,city,shown,exr,ext,speaks,tpl,ovr,skip,created,lvl,exp_cats)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
 
 /* On first run only: the twelve sample ombuds from the prototype, so the site is usable before real people are onboarded.
    They have no login and are flagged as samples; the admin pauses them as real ombuds join. */
 function seedSamples(db) {
-  if (db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0) return 0;
+  if (db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0) { backfillSamples(db); return 0; }
   const { OMBUDS } = loadReference(), st = db.prepare(insertStaff);
   db.exec('BEGIN');
   OMBUDS.forEach(o => st.run(o.id, null, null, 'ombuds', 'live', 1, o.name, o.legal || null, o.g, o.reg, o.off, o.tz, J(o.langs), o.limit, o.bio, o.col,
     J(o.skills || []), J(o.domains || []), o.yrs || null, o.oyrs || null, o.seva || null, o.temple || null, o.city || null, J(o.show || {}),
-    J(o.exR || []), J(o.exT || []), o.speaks || 'anyone', J(o.tpl || {}), '{}', '{}', Date.now()));
+    J(o.exR || []), J(o.exT || []), o.speaks || 'anyone', J(o.tpl || {}), '{}', '{}', Date.now(), J(o.lvl || {}), J(o.expCats || [])));
   db.exec('COMMIT');
   return OMBUDS.length;
+}
+
+/* Sample ombuds seeded before experience areas existed: fill them in once. */
+function backfillSamples(db) {
+  const { OMBUDS } = loadReference(), up = db.prepare("UPDATE staff SET exp_cats=?, lvl=? WHERE id=? AND sample=1 AND exp_cats='[]'");
+  OMBUDS.forEach(o => up.run(J(o.expCats || []), J(o.lvl || {}), o.id));
 }
 
 /* ---------- passwords and tokens ---------- */

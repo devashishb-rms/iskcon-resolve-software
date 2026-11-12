@@ -13,7 +13,7 @@ let LIVE=false;   // true when served by the API (see live.js); false = the self
   try{const W=window.WebSocket;if(W){window.WebSocket=function(){NET++;return new W(...arguments)}}}catch(e){}
 })();
 
-function freshFlow(){return{step:'door',door:null,q:{lang:S&&S.lang||'en',region:'',gender:''},list:[],ombudsId:null,connection:null,connShown:false,slot:null,weeks:2,
+function freshFlow(){return{step:'door',door:null,q:{lang:S&&S.lang||'en',region:'',gender:'',concern:'',first:''},list:[],ombudsId:null,connection:null,connShown:false,slot:null,weeks:2,
   d:{joining:'me',camOff:false,trainee:null,heard:'',region:'',lang:''},err:{},matchNet:null,reached:{}}}
 /* ===== Anonymous users and contacts =====
    The system never learns who a visitor is, so it cannot tell a returning visitor from a new one. Every contact therefore gets
