@@ -36,11 +36,11 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
   const v = await newPage();
   await v.goto(base); await v.waitForSelector('h1');
 
-  await test('live mode starts: no demo bar, no demo notes, sample profiles marked', async () => {
+  await test('live mode starts: no demo bar, no demo notes, nothing on the visitor pages calls anyone fake, fictional or a sample', async () => {
     assert.equal(await v.locator('#demobar').isVisible(), false);
     await v.goto(base + '#book'); await v.click('[data-act=door][data-d=browse]');
     assert.ok(await v.locator('.profile').count() >= 12);
-    const txt = await v.locator('main').innerText(); assert.ok(/sample entries/i.test(txt)); assert.ok(!/fictional/i.test(await v.locator('footer').innerText()));
+    const all = (await v.locator('body').innerText()) + (await v.title()); assert.ok(!/fictional|fake data|fake name|sample entr|prototype|\bsample\b/i.test(all), 'visitor-facing text mentions sample/fake data: ' + (all.match(/.{20}(fictional|fake|sample|prototype).{20}/i) || [''])[0]);
   });
 
   await test('intake: the optional concern question only reorders people; nobody is hidden; skipping changes nothing', async () => {

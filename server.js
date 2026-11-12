@@ -42,7 +42,14 @@ function liveBundle() {
   let first = true;
   const page = html.replace(/<script src="js\/[\w.-]+\.js"><\/script>\n?/g, () => { if (!first) return ''; first = false; return `<script src="app.js?v=${jsHash}"></script>\n`; })
     .replace('<link rel="stylesheet" href="css/styles.css">', `<link rel="stylesheet" href="css/styles.css?v=${cssHash}">`)
-    .replace('<head>', '<head>' + LIVE_META);
+    .replace('<head>', '<head>' + LIVE_META)
+    // the live page never contains the demo's own furniture, so nothing of it can flash before the scripts run
+    .replace('<div id="demobar">', '<div id="demobar" hidden style="display:none">')
+    .replace('<button id="inspbtn"', '<button id="inspbtn" hidden style="display:none"')
+    .replace('<aside id="insp" hidden', '<aside id="insp" hidden style="display:none"')
+    .replace(/<title>[^<]*<\/title>/, '<title>ISKCON Resolve</title>')
+    .replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="Free, confidential conversations by video with a trained, neutral ombuds, in several languages.">')
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, '<noscript><p style="padding:2rem;font:18px system-ui">ISKCON Resolve needs JavaScript to run in this browser.</p></noscript>');
   return (bundleCache = { stamps, js, page: Buffer.from(page), jsHash });
 }
 const compressible = type => /^(text\/|application\/(javascript|json)|image\/svg)/.test(type);
