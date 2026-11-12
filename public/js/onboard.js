@@ -223,12 +223,12 @@ const stChip=s=>({live:['ok','Live'],pending:['warn','Waiting for approval'],inv
 function adminView(){const A=LV2.ad;if(!A.list&&!A.loadErr)return loadingBlock('Loading');
   if(A.loadErr)return `<div class="callout bad" role="alert">${esc(A.loadErr)} <button class="btn sm" data-act="adReload">Try again</button></div>`;
   const L=A.list,n=s=>L.filter(o=>o.status===s&&!o.sample).length,waiting=L.filter(o=>o.review);
-  const tabs=[['review',`Review${waiting.length?` (${waiting.length})`:''}`],['panel','The panel'],['cover','Coverage'],['invite','Invite'],['options','Options']];
+  const tabs=[['review',`Review${waiting.length?` (${waiting.length})`:''}`],['panel','The panel'],['cover','Coverage'],['reports','Reports'],['invite','Invite'],['options','Options']];
   return `<div class="stack-lg"><div><h1>Ombuds onboarding</h1><p class="muted">Invite a new ombuds, review what people send in, and see what the panel covers. People fill in their own details; you approve what visitors will read.</p></div>
    <div class="row"><span class="chip ok">${L.filter(o=>o.status==='live').length} live</span><span class="chip brand">${n('invited')} invited</span><span class="chip warn">${waiting.length} waiting for approval</span><span class="chip">${n('paused')} on a break</span></div>
    ${A.msg?`<div class="callout ok" role="status">${esc(A.msg)}</div>`:''}
    <div class="tabs" role="tablist" aria-label="Admin">${tabs.map(([k,t])=>`<button role="tab" id="adt-${k}" aria-selected="${A.tab===k}" class="${A.tab===k?'on':''}" data-act="adTab" data-t="${k}">${t}</button>`).join('')}</div>
-   <div role="tabpanel">${A.tab==='review'?adReview(waiting):A.tab==='panel'?adPanel(L):A.tab==='cover'?adCover():A.tab==='options'?adOptions():adInvite()}</div></div>`}
+   <div role="tabpanel">${A.tab==='review'?adReview(waiting):A.tab==='panel'?adPanel(L):A.tab==='cover'?adCover():A.tab==='options'?adOptions():A.tab==='reports'?adReports():adInvite()}</div></div>`}
 ACT.adTab=a=>{LV2.ad.tab=a.dataset.t;LV2.ad.msg='';LV.focusId='adt-'+a.dataset.t;render()};
 ACT.adReload=async()=>{LV2.ad.loadErr='';await loadAdmin()};
 async function adDo(path,body,msg){const A=LV2.ad;A.busy[body.id||'x']=true;render();try{await api(path,body);A.msg=msg}catch(e){A.msg='';A.err=e.message;alert(e.message)}A.busy[body.id||'x']=false;await loadAdmin()}

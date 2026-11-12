@@ -179,6 +179,15 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await admin.click('input[name=opt-survey_variant][value=ten]'); await admin.waitForSelector('text=Saved. The change is live.');
   });
 
+  await test('Reports tab: capacity, funnel and annual report render; the annual report publishes nothing below five', async () => {
+    await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding'); await admin.click('#adt-reports');
+    await admin.waitForSelector('text=Each person against their own limit');
+    assert.ok(await admin.locator('text=conversations recorded this month').count() > 0);
+    await admin.click('[data-act=rpTab][data-w=funnel]'); await admin.waitForSelector('text=Arrival to booking');
+    await admin.click('[data-act=rpTab][data-w=annual]'); await admin.waitForSelector('text=Nothing to publish for');
+    assert.ok(await admin.locator('text=Nothing below five cases is published').count() > 0);
+  });
+
   const o = await newPage(390, 800);
   await test('the invited ombuds completes the wizard on a phone-sized screen and submits', async () => {
     await o.goto(inviteLink); await o.waitForSelector('text=Welcome, Gopāla');
@@ -268,6 +277,19 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await o.check('input[data-cf=notes]'); await o.click('[data-act=recDoClose]'); await o.waitForSelector('text=is closed');
     const row = server.db.prepare('SELECT * FROM cases').get(); assert.equal(row.conversations_held, 2); assert.equal(row.region_reporting, 'India'); assert.equal(row.hours_spent, 2); assert.equal(row.risk_level, 'low');
     assert.ok(!JSON.stringify(row).match(/Gopal|Menon|@/), 'the case identifies nobody');
+  });
+
+  await test('annual report with data: figures of five or more are shown, smaller ones are marked "fewer than five", and the limits are stated', async () => {
+    const year = new Date().getUTCFullYear(), now = Date.now();
+    const ins = server.db.prepare(`INSERT INTO cases(case_number,ombuds_id,date_opened,date_closed,case_days,region_operational,region_reporting,language,heard_from,door,connection_answer,trainee_consent,camera_off,visitors_joining,visitors_count,visitor_category,issues,risk_level,conversations_held,hours_spent,handled_as,ended_as,impacts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    for (let i = 0; i < 7; i++) ins.run(`${year}-Z${i}`, 'o1', now, now, 10, 'inW', 'India', 'en', 'A friend', 'narrow', 'none', 'no', 0, 'me', 1, 'Congregation', JSON.stringify(['0.1']), i < 2 ? 'high' : 'low', 1, 1, JSON.stringify(['Coaching']), null, '[]');
+    await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding'); await admin.click('#adt-reports'); await admin.click('[data-act=rpTab][data-w=annual]');
+    await admin.waitForSelector('text=By issue category'); await admin.waitForSelector('text=What this report can never say');
+    const row = admin.locator('tr', { hasText: 'Leadership and governance' });
+    assert.ok((await row.innerText()).includes('8'), 'the category with eight cases shows its number');   // 7 here plus the one matter closed in the Records test
+    assert.ok(await admin.locator('text=fewer than five').count() > 0, 'small figures are marked, not shown');
+    assert.ok(await admin.locator('text=The limit of this report').count() > 0);
+    assert.ok(!(await admin.locator('main').innerText()).includes('ombuds_id'));
   });
 
   await test('sign out, wrong password message, and the sign-in page offers no Google button until it is configured', async () => {

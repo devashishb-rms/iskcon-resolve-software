@@ -502,3 +502,59 @@ test('records: a no-show records only that; risk high rule; unfinished matters s
   const rec = (await call('GET', '/api/me/records', null, true)).body; assert.ok(rec.toRecord.some(t => t.id === b.id && t.older));
   assert.equal((await post('/api/me/conversation', { contact: b.id, took_place: 'technical failure' })).status, 200);
 });
+
+/* ---------------- reports: capacity, funnel, annual (with suppression below five) ---------------- */
+test('reports: admin only; the annual report reads a view with no ombuds and no exact dates; nothing below five is ever published', async () => {
+  const ADM = (p) => as('admin', 'GET', p);
+  assert.equal((await call('GET', '/api/admin/reports?which=funnel')).status, 401);
+  assert.equal((await as('omb', 'GET', '/api/admin/reports?which=funnel')).status, 403, 'an ombuds cannot read the reports');
+  assert.equal((await ADM('/api/admin/reports?which=nonsense')).status, 400);
+  // the view itself
+  const cols = db.prepare('PRAGMA table_info(annual_cases)').all().map(c => c.name);
+  assert.ok(!cols.some(c => /ombuds|date|case_number|slot/.test(c)), 'view columns: ' + cols.join(','));
+  assert.ok(cols.includes('region_reporting') && !cols.includes('region_operational'));
+  db.exec('DELETE FROM cases');   // earlier tests closed a couple of matters: start this one from none
+  const year = new Date().getUTCFullYear(), now = Date.now();
+  // fewer than five cases: nothing is published, as a rule
+  const ins = db.prepare(`INSERT INTO cases(case_number,ombuds_id,date_opened,date_closed,case_days,region_operational,region_reporting,language,heard_from,door,connection_answer,trainee_consent,camera_off,visitors_joining,visitors_count,visitor_category,issues,risk_level,conversations_held,hours_spent,handled_as,ended_as,impacts)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const add = (n, o) => { for (let i = 0; i < n; i++) ins.run(`${year}-T${o.tag}${i}`, 'o1', now - 40 * 86400e3, now, 40, 'inW', o.region || 'India', o.lang || 'en', 'A friend', 'narrow', 'none', 'no', 0, 'me', o.count || 1, o.vc || 'Congregation', JSON.stringify(o.issues || ['0.1']), o.risk || 'low', 1, 1.5, JSON.stringify(o.handled || ['Coaching']), null, '[]'); };
+  add(3, { tag: 'a' });
+  let a = (await ADM('/api/admin/reports?which=annual&year=' + year)).body.annual;
+  assert.equal(a.available, false); assert.equal(a.cases, null); assert.ok(!a.byCategory, 'no figures at all');
+  // enough cases, with small groups that must not be published
+  add(6, { tag: 'b', issues: ['0.2'], risk: 'high' });           // category 1: 9 cases total with the first three, 6 of them high risk
+  add(4, { tag: 'c', region: 'Americas', issues: ['3.0'], vc: 'Employee' });      // a small region: 4 cases
+  add(2, { tag: 'd', region: 'Africa', issues: ['3.1'], vc: 'Public', handled: ['Referral'] });   // another small one: 2 cases
+  add(1, { tag: 'e', region: 'Australasia', issues: ['4.0', '0.2'], risk: 'high', count: 3 });    // a single case, and a multi-visitor row
+  a = (await ADM('/api/admin/reports?which=annual&year=' + year)).body.annual;
+  assert.equal(a.cases, 16); assert.equal(a.available, true);
+  const cat = n => a.byCategory.find(x => x.label.startsWith(n));
+  assert.equal(cat('Leadership').n, 3 + 6 + 1, 'category 1 counted across all its cases'); assert.equal(cat('Leadership').high, 7, 'high-risk shown when 5 or more');
+  assert.equal(cat('Service').n, 4 + 2, 'category 4'); assert.equal(cat('Service').high, null, 'high-risk below five is withheld');
+  assert.equal(cat('Financial').n, null, 'a category with fewer than five cases is withheld (1 case)');
+  const regs = a.byRegion; assert.deepEqual(regs.filter(r => r.n >= 5 && !r.combined).map(r => r.label), ['India'], 'only regions with five or more are named');
+  const other = regs.find(r => r.label.startsWith('Other')); assert.equal(other.combined, 3, 'Americas (4), Africa (2) and Australasia (1) combined');
+  assert.equal(other.n, 7, 'the combined line is published only because it reaches five');
+  assert.equal(a.multiVisitor, null, 'a single multi-visitor case is withheld');
+  // a lone small group is withheld, so it cannot be worked out by subtraction
+  const lone = RP_publishList([['India', 20], ['Africa', 2]]); assert.equal(lone.find(x => x.label.startsWith('Other')).n, null);
+  // nothing that identifies an ombuds or a day
+  const text = JSON.stringify(a); assert.ok(!/"o1"|ombuds_id|date_closed|date_opened|case_number|slot/.test(text));
+  assert.ok(a.cannotSay.includes('Whether a matter was resolved') && a.limitation);
+  // funnel and capacity
+  const f = (await ADM('/api/admin/reports?which=funnel')).body.funnel; assert.ok(f.stages.length === 6 && f.note);
+  const cap = (await ADM('/api/admin/reports?which=capacity')).body.capacity;
+  assert.ok(cap.people.length >= 12 && cap.topics.length === 5 && Array.isArray(cap.daysByLanguage));
+  assert.ok(cap.people.every(p => !p.wellbeing), 'the Project Manager does not see per-person wellbeing figures');
+});
+function RP_publishList(p) { return require('../server/reports').publishList(p); }
+
+test('reports: the Director sees wellbeing figures per person; they come only from the fixed answers', async () => {
+  db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('dir1','dir@example.org',?,'director','live','Director',?)").run(D.hashPassword('director pass phrase'), Date.now());
+  const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'dir@example.org', password: 'director pass phrase' }) });
+  const ck = r.headers.get('set-cookie').split(';')[0];
+  db.prepare("INSERT INTO conversations(case_number,seq,ombuds_id,week,took_place,wellbeing_flag) VALUES('X-1',1,'o1',?,'yes','heavy')").run(new Date().setUTCHours(0, 0, 0, 0));
+  const cap = (await (await fetch(base + '/api/admin/reports?which=capacity', { headers: { Cookie: ck } })).json()).capacity;
+  const p = cap.people.find(x => x.id === 'o1'); assert.ok(p.wellbeing && p.wellbeing.heavy >= 1);
+});

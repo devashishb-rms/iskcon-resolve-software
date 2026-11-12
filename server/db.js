@@ -56,6 +56,7 @@ function open(file) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA synchronous=NORMAL;');
   db.exec(SCHEMA);
   migrate(db);
+  db.exec(require('./reports').ANNUAL_VIEW);   // the only thing the annual report may read: no ombuds, no exact dates, six regions
   return db;
 }
 

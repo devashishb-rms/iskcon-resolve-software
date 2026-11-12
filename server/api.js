@@ -9,6 +9,7 @@ const M = require('./mail');
 const E = require('./emails');
 const C = require('./crypto');
 const SET = require('./settings').makeSettings;
+const RP = require('./reports');
 
 const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
 const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
@@ -407,6 +408,13 @@ function createApi(db, opts = {}) {
   route('POST', '/api/admin/settings', (req, b) => { requireAdmin(req);
     const r = settings.set(String(b.key || ''), String(b.value || '')); if (r.error) throw bad(r.error);
     return { settings: settings.describe() }; });
+
+  /* The three reports (spec 3.5). Counts only. Per-person wellbeing figures are for the Director only. */
+  route('GET', '/api/admin/reports', req => { const u = requireAdmin(req), sp = new URL(req.url, 'http://x').searchParams, which = sp.get('which');
+    if (which === 'funnel') return { funnel: RP.funnel(db) };
+    if (which === 'capacity') { const panel = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds).map(o => Object.assign(o, { slots: slotsOf(o) })); return { capacity: RP.capacity(db, ref, { panel, role: u.role }) }; }
+    if (which === 'annual') { const year = Math.floor(+sp.get('year')) || new Date().getUTCFullYear(); return { annual: RP.annual(db, ref, year), survey: RP.surveyOutcomes(db), years: q("SELECT DISTINCT year FROM annual_cases ORDER BY year DESC").all().map(r => r.year) }; }
+    throw bad('Choose a report: capacity, funnel or annual.'); });
 
   route('GET', '/api/admin/coverage', req => { requireAdmin(req);
     const live = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
