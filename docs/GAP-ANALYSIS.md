@@ -1,0 +1,163 @@
+# ISKCON Resolve: gap analysis and effort estimate
+
+Against: `ISKCON-Resolve-build-specification with VV edits.docx` (parts 0 to 6) and the sponsor's plain-language summary.
+Scope decided: **the booking service and records only**. Part 1 (Google Workspace setup: spaces, drives, org settings, mailboxes) is out of scope, except where the software itself must support it.
+Compared with: the working version deployed on 12 Nov 2026 (branch `live-sqlite-onboarding`).
+
+## 1. The one decision that shapes everything
+
+**The spec and the sponsor assume visitors give a name and a contact; the current build deliberately collects neither.**
+
+| | Spec (VV edits) and sponsor | Current build (v2 "anonymous model") |
+|---|---|---|
+| At booking | "A name, possibly invented. A contact." Plain subject line option | Nothing to type. No name, no email, no phone |
+| After booking | Confirmation **email** + calendar invite + Meet link; **morning-after email**; **three-week survey email**; contact details deleted at 30 days | Private **ticket link** (kept by the visitor) with calendar file and video link; survey reached from the ticket; exact time and ticket deleted at 30 days |
+| Sponsor summary | "The site sends both the visitor and the ombuds a Google Meet link" | Visitor sees it on the ticket page; ombuds in their workspace |
+| Return visit | "Return bookings work through the email, not an account" | New booking; tell the ombuds you came before |
+
+Both honour the five constraints, and the spec says "the site holds no personal data at rest" while also holding a contact for 30 days. **I need you (or the sponsor) to choose:**
+
+- **A. Anonymous tickets only (current).** Strongest confidentiality, least to build, but nothing is ever emailed to a visitor.
+- **B. Spec model: optional name + email, emails sent, deleted at 30 days.** Matches the spec and sponsor wording. Needs an email service (AWS SES), the three email templates in five languages, a contact table with the 30-day purge, and "plain subject line" handling.
+- **C. Both (recommended).** Keep the ticket link as the primary, no-data path. Add an *optional* "email me my ticket" box (any name, any address). If given: confirmation, morning-after and three-week emails go out; contact is deleted at 30 days. If skipped: exactly today's behaviour. This satisfies the sponsor ("send both a link") without forcing anyone to disclose anything. Costs about the same as B.
+
+The effort table below assumes **C**. If A, drop workstream 1 (saves ~6 days). If B, same cost as C.
+
+## 2. Requirement-by-requirement status
+
+Legend: ✅ done and tested · 🟡 partly · ❌ not done · ⛔ out of scope (Workspace) · ❓ needs a decision
+
+### Part 0: constraints and roles
+| Requirement | Status | Note |
+|---|---|---|
+| No topic asked before the call | 🟡 | The new optional "kind of concern" question is a deliberate, approved exception: ranks only, never filters, not stored with a booking |
+| No identifying data; matching in the browser | ✅ | Zero network requests during matching (tested). No IP stored |
+| No free text on visitor forms (except survey comment, complaints) | ✅ | |
+| Nothing links a survey to a booking; week-rounded | ✅ | Tested at API and database level |
+| No admin override; nobody reads a conversation | ✅ | No such route exists; tested |
+| Roles: Director, Project Manager, Developer, Ombuds, Mentor, concerns@ holder | 🟡 | Have pm, director, ombuds. **No mentor or trainee role** |
+
+### Part 1: internal setup (⛔ mostly out of scope; software-side pieces only)
+| Requirement | Status | Note |
+|---|---|---|
+| Four permission tiers (Trainee, Ombuds, Mentor, Director) | 🟡 | Ombuds/Director/PM only. Mentor view (mentee counts, reflections, wellbeing flags, "passed three conversations") and trainee tier missing |
+| Two-step sign-in for ombuds | ❌ | Email + password and optional Google today. Add TOTP (or rely on Google 2-step when using Google sign-in) |
+| Calendar rules: 60 + 20 min, 48 h, 5 weeks, per-booking video link, monthly limit | ✅ | Limit is *enforced* (better than the spec's Google known gap) |
+| "Usually free within N days", never a live grid | ✅ | |
+| schedule@ / concerns@ inboxes | ⛔/🟡 | Mailboxes are Workspace. Site has the "can't find a time" counter (no text) and an anonymous concerns form. Add the two addresses and auto-reply text to the Contact page |
+| Onboarding in one sitting (photo, bio, region, tz, languages, limit, exclusions, mentor, 3 acknowledgements) | 🟡 | Have all except **photograph, mentor assignment, the three signed acknowledgements** |
+| Rhythm of reports and the quarterly access-review checklist | ❌ | Needs the live reports (see Part 3) plus a checklist screen |
+| Offboarding (withdraw profile first, honour bookings, notes destroyed, close account) | 🟡 | Pause exists. Add "close account" with the checklist and a handover-bookings view |
+
+### Part 2: the web interface
+| Requirement | Status | Note |
+|---|---|---|
+| Site map (9 pages), 5-item nav, first item the only button | ✅ | |
+| Booking steps 1 to 5 (language, two doors, three questions, pick, time) | ✅ | Plus new optional intake questions |
+| Step 6 details and consent: name, contact, camera, plain subject, trainee consent | ❓🟡 | Camera, trainee, joining, connection check ✅. Name/contact/plain subject: decision in section 1 |
+| Step 7 confirmation email, calendar invite, video link | 🟡 | Calendar file and video link ✅ (on ticket). Email ❓ |
+| Step 9 end-of-call form, morning-after email, three-week survey | ❌ | Survey exists but as the **10-question** Ombuds Services Survey; the spec wants an **end-of-call survey (4 fields)** and a **three-week survey (15 fields + optional comment)**. ❓ confirm which |
+| Exclusions behave as specified (gender and region filter; topics shown only) | ✅ | |
+| Directory: rotation, "usually free within N days" | ✅ | |
+| Directory source: spreadsheet to JSON | ✅ (replaced) | Replaced on purpose by the admin onboarding and database |
+| "Assign me an ombuds" | ❌ | In the sponsor summary, not in the spec. Auto-pick the best fit with a free slot soonest, with a "choose someone else" escape |
+| Self-guided pathway (counters only, no text box) | ✅ | Compare wording and ~15 nodes with spec 2.4 |
+| **Five languages**: every string externalised, five locales with language in the URL, 4 scripts, text expansion, localised dates, five email sets, version-locked consent strings | ❌🟡 | Only headline strings translated; the "release blocked if consent copy is stale" gate exists in the demo only. This is a major workstream |
+| Fonts for four scripts (Noto) | 🟡 | Font stacks listed; not bundled or tested per script |
+| WCAG 2.2 AA; screen-reader pass; 200% zoom | 🟡 | Good base (focus, labels, 44 px targets, live regions). **No audit yet** |
+| Under 2 s on 3G | ❓ | About 230 KB of script, probably fine. **Not measured** |
+| **Works without JavaScript** | ❌ | The app is a client-side app and needs JS. The spec says every step must be completable or degrade legibly. Needs a server-rendered fallback for at least the core booking path |
+| 18 px text, pinch-zoom allowed | ✅ | Tested |
+| What not to build: no case management, no returning-visitor view, no AI, no visitor login, no identifying analytics | ✅ | Honoured |
+
+### Part 3: data and reports
+| Requirement | Status | Note |
+|---|---|---|
+| `cases` and `conversations` tables, closing form (live) | ❌ | Exists in the demo only. Live version needs tables, the 4-step closing form, mentor prompt at conversation 3, wellbeing flag (mentor-only), notes-destroyed confirmation |
+| Three unlinked stores (end-of-call survey, three-week survey, counters) | 🟡 | Counters ✅, one survey ✅. Second survey ❌ |
+| Issue categories | ❌ | Spec has **9 categories ending in "Other"**, child protection removed (becomes a resolution "referred to the Child Protection Office"). Build still has the old nine (child protection as #7, no Other). Update |
+| 14 operational locations and 6 reporting regions | ❌ | Build has 13 regions and different reporting groups (e.g. adds Russia, China, Far East; spec has North/South America, Middle East, Australasia, Russia & Central Asia, Asia). Update and map |
+| Visitor categories (6), handled-as (8 incl. Child Protection referral), risk level (3-question rule, triggers nothing) | 🟡 | Demo has them; add the 8th "handled as"; build live |
+| Retention: contacts 30 days, others indefinite | ✅ | Purge job tested. Extend to the optional contact table |
+| Capacity dashboard, funnel review, annual report (suppression below five, "what the report can never say") | ❌ | Demo-only. Live versions need real queries, a **report view that excludes ombuds_id and exact dates**, and suppression enforced in the query, not on screen |
+
+### Part 4: confidentiality
+| Requirement | Status | Note |
+|---|---|---|
+| Promise copy, one limit, version-locked in five languages | 🟡 | English ✅. Lock across five ❌ |
+| What is kept at each step | ✅ | Table matches the build today; update if option B or C is chosen |
+| Three layers of conflict-of-interest (declared exclusions, Director cross-check, visitor connection check) | 🟡 | Layers 1 and 3 ✅. Director cross-check needs a panel list with declared ties |
+| Re-identification mitigations (week-rounded surveys, suppression on cross-tabs, multi-visitor rows high-risk) | 🟡 | Week rounding ✅. Query-level suppression ❌ |
+| Technical controls checklist | 🟡 | No visitor database: ⚠ see note below. No admin override ✅. No key between surveys and bookings ✅. Auto-delete at 30 days ✅ |
+
+**Note on "no visitor database":** the spec says the site holds no visitor database, yet it also needs bookings held until the call. You chose a database deliberately; what we hold is a numbered booking row with a hashed ticket and no identity. This is a conscious departure from the spec's wording, not from its intent. It should be stated in the handover.
+
+### Part 5: all the text
+| Requirement | Status |
+|---|---|
+| English copy for every page | 🟡 Mostly present, adapted to the anonymous model. Needs a line-by-line pass against part 5 (homepage anonymity section, emails, referrers, other-party page, mediation and arbitration page) |
+| Emails (confirmation, morning-after, three-week, schedule@ auto-reply) | ❌ (decision 1) |
+| Five-language versions of all of it | ❌ |
+
+### Part 6: acceptance tests (13)
+| # | Test | Today |
+|---|---|---|
+| 1 | Records structure protected | ✅ fixed schema, no free text columns |
+| 2 | No figure below five in reports | ❌ live reports missing |
+| 3 | Loads under 2 s on old Android, 3G | ❓ unmeasured |
+| 4 | Complete a booking with JavaScript off | ❌ |
+| 5 | Recording unavailable | ⛔ Workspace/Meet setting |
+| 6 | No network request while answering questions | ✅ automated |
+| 7 | No key between survey store and bookings | ✅ automated |
+| 8 | 30-day purge keeps the category row | ✅ automated (extend to case rows) |
+| 9 | Russian walkthrough, no English, no layout breaks | ❌ |
+| 10 | Screen-reader pass | ❌ |
+| 11 | Three bookings incl. cancel and reschedule | ✅ automated |
+| 12 | An ombuds cannot view another's records | 🟡 enforced by design; add an explicit test |
+| 13 | Director cannot view conversation content | ✅ no such view; add an explicit test |
+
+### Part 6.3: handover
+README and handover guide for a volunteer developer: ❌ (current README describes the old prototype). Recurring-process documentation, credential transfer checklist: ❌.
+
+## 3. Effort estimate
+
+Units are **working days for one experienced developer** (my own pace is faster on code, slower where you must supply content or decisions). Accuracy is roughly ±40%. Assumes decision 1 = option C.
+
+| # | Workstream | Days | Depends on |
+|---|---|---|---|
+| 1 | Optional visitor contact + emails (SES, 3 templates, plain subject, 30-day contact purge, bounce-safe) | 5 to 7 | Decision 1; SES set-up by you |
+| 2 | Full localisation: externalise ~all strings, five locales + URL paths, fonts, expansion, localised dates, consent-copy release gate, Russian walkthrough | 9 to 13 | Translations from your language owners |
+| 3 | No-JavaScript booking path (server-rendered core flow) + 3G performance pass | 6 to 9 | |
+| 4 | Accessibility: automated scan in build, keyboard pass, screen-reader test, 200% zoom fixes | 3 to 5 | A person with a screen reader for the final pass |
+| 5 | Live records: cases and conversations, closing form, mentor prompt, risk rule, wellbeing flag, "same visitor" linking | 8 to 11 | Taxonomy update (#9) |
+| 6 | Live reports: capacity dashboard, funnel review, annual report with query-level suppression, safe report views, "cannot say" list | 7 to 10 | #5 |
+| 7 | Roles: mentor and trainee tiers, mentee views, access matrix screen, quarterly access-review checklist, offboarding flow | 5 to 7 | |
+| 8 | Onboarding additions: photograph upload, acknowledgements, mentor assignment, two-step sign-in, annual exclusion declaration | 4 to 6 | Decision: 2FA via Google only, or TOTP |
+| 9 | Taxonomy updates: 14 locations and 6 reporting regions, 9 categories with "Other", Child Protection resolution, data mapping | 1 to 2 | Confirm the three spec questions (duplicates, child protection, criminal activity) |
+| 10 | Surveys per spec (end-of-call 4 fields, three-week 15 fields) | 2 to 3 | Decision 2; the exact 19 questions |
+| 11 | "Assign me an ombuds" path | 1 to 2 | |
+| 12 | Copy alignment with part 5, contact page addresses, auto-reply text | 2 to 3 | Final copy from the sponsor |
+| 13 | Google Meet links and Google sign-in set up and tested end to end | 2 | Your Google Cloud steps |
+| 14 | Hardening and operations: restore-tested backups, monitoring, a real domain, log hygiene, rate-limit review, penetration-style review | 3 to 5 | |
+| 15 | Handover: README, codebase handover guide, process notes, credential checklist, the remaining acceptance tests | 3 to 4 | |
+| | **Total** | **~61 to 91 days** | about 12 to 18 weeks for one developer; fewer calendar weeks if two people split #2/#3 from #5 to #8 |
+
+**What I can realistically do per working session:** one to two workstreams of this table. So roughly **8 to 12 sessions**, with the human-dependent items (translations, SES, Google steps, screen-reader test, sponsor copy) running in parallel on your side.
+
+### Suggested order (each step ships and is tested)
+1. Decisions in section 1, plus the taxonomy update (#9). Quick, unblocks everything.
+2. #5 live records, then #6 live reports. These are the core "records" half of the service.
+3. #1 emails (if option B or C), #10 surveys, #11 assign-me.
+4. #7 roles, #8 onboarding additions.
+5. #3 no-JS and performance, #4 accessibility.
+6. #2 localisation, started early for strings but finished last, once copy is frozen.
+7. #12 copy, #13 Google, #14 hardening, #15 handover.
+
+## 4. Questions for you
+1. **Visitor identity (section 1): A, B or C?**
+2. **Surveys:** keep the 10-question Ombuds Services Survey, or switch to the spec's 4 + 15 questions? (Please supply the 19 questions.)
+3. **Taxonomy:** adopt the spec's 14 locations and 9 categories? Confirm the three points in spec 3.2.
+4. **No-JavaScript:** is it a hard launch requirement (acceptance test 4)? It is the most expensive architectural item.
+5. **Mentor and trainee tiers:** needed at launch, or later?
+6. **Two-step sign-in:** Google sign-in only (their Google 2-step applies), or build TOTP for password users too?
+7. **Sponsor call on the 30th:** hold the estimate until after it?
