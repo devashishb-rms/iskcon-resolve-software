@@ -226,3 +226,31 @@ textarea{font:inherit;padding:.65rem .8rem;border:1.5px solid var(--line);border
 .svq{border:0;padding:0;margin:0}.svq .choice{min-width:0}
 @media (max-width:640px){.pager{flex-direction:column;align-items:flex-start}}
 @media (max-width:640px),(pointer:coarse){.btn.sm,.btn,#tkurl{min-height:44px}}
+
+/* ===== live mode (served with the API) ===== */
+.live #demobar,.live::before,body.live::before{display:none}
+.live .tabs{top:0;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+input[type=password],input[type=time],input[type=date],input[type=number]{font:inherit;padding:.65rem .8rem;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-height:44px}
+input[type=password]{width:100%}
+input[type=time],input[type=date]{width:auto}
+.spin{display:inline-block;width:.9em;height:.9em;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-.1em}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;border-top-color:var(--line)}}
+.stickybar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:.8rem 0;justify-content:space-between;z-index:5}
+
+/* ===== onboarding, profile, schedule, admin ===== */
+.fs{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:1.1rem;min-width:0}
+.fs>legend.h3{font-family:var(--font-display);font-size:1.35rem;font-weight:600;padding:0;margin-bottom:.2rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chipbtn{font:inherit;font-size:.92rem;min-height:44px;padding:.4rem .9rem;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-align:left}
+.chipbtn[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+.chipbtn[aria-pressed="true"]::before{content:"✓ "}
+.langgrid{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:.6rem 1rem;align-items:center}
+.langgrid select{max-width:320px}
+.linkbtn{font:inherit;background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer}
+.changedday{border-color:var(--brand-line);background:var(--brand-soft)}
+.joinw .stepsbar li{display:flex;align-items:center;gap:.4rem}
+.stepn{font-weight:700}
+@media (max-width:700px){.joinw .stepsbar li:not(.on) .stepl{display:none}.joinw .stepsbar li{padding:.2rem .6rem}}
+@media (max-width:560px){.langgrid{grid-template-columns:1fr}.langgrid select{max-width:none}}
+.scroll{overflow-x:auto}

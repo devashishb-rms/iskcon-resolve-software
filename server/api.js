@@ -1,0 +1,409 @@
+'use strict';
+const crypto = require('crypto');
+const A = require('./availability');
+const D = require('./db');
+const { createMeeting } = require('./meet');
+const PR = require('./profile');
+const G = require('./google');
+
+const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
+const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen)_[a-zA-Z]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
+const SESSION_MS = 7 * 24 * 3600e3;
+const SEND_BACK_REASONS = ['Please shorten your introduction', 'Please add more about your background', 'We could not verify your legal name', 'Please check your languages and levels', 'Please check your time zone and region', 'Something else: the Project Manager will be in touch'];
+const INVITE_DAYS = 14;
+const CONCERN_CATS = ['The ombuds seemed distracted or unprepared', 'I did not feel respected', 'I was worried about confidentiality', 'Something about the booking process', 'Other'];
+
+class HttpError extends Error { constructor(status, msg, code) { super(msg); this.status = status; this.code = code; } }
+const bad = (m, code) => new HttpError(400, m, code);
+
+function createApi(db, opts = {}) {
+  const ref = D.loadReference();
+  const REGION_IDS = new Set(ref.REGIONS.map(r => r.id)), LANG_IDS = new Set(Object.keys(ref.LANGS)), HEARD = new Set(ref.HEARD);
+  const q = (sql) => db.prepare(sql);
+
+  /* ---------- tiny in-memory rate limiter (never written to disk, so no IP is kept) ---------- */
+  const hits = new Map();
+  function limit(key, max, windowMs) {
+    const now = Date.now(), a = (hits.get(key) || []).filter(t => t > now - windowMs);
+    if (a.length >= max) { hits.set(key, a); throw new HttpError(429, 'Too many attempts. Please wait a little and try again.', 'rate'); }
+    a.push(now); hits.set(key, a);
+  }
+  setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => t > now - 3600e3)) hits.delete(k); }, 600e3).unref();
+
+  /* ---------- helpers ---------- */
+  const staffById = id => D.toOmbuds(q('SELECT * FROM staff WHERE id=?').get(id));
+  const liveOmbuds = id => { const o = staffById(id); return o && o.role === 'ombuds' && o.status === 'live' ? o : null; };
+
+  function bookedFor(oid, exceptM) {
+    const rows = q("SELECT slot,m FROM contacts WHERE ombuds_id=? AND state='booked' AND slot IS NOT NULL").all(oid);
+    const booked = new Set(), monthly = {};
+    rows.forEach(r => { if (r.m === exceptM) return; booked.add(r.slot); const k = A.monthKey(r.slot); monthly[k] = (monthly[k] || 0) + 1; });
+    return { booked, monthly };
+  }
+  function slotsOf(o, exceptM) { const { booked, monthly } = bookedFor(o.id, exceptM); return A.slotsFor(o, booked, monthly); }
+  function count(k, n = 1) { q('INSERT INTO counters(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=v+?').run(k, n, n); }
+
+  const stateOf = c => (c.state === 'booked' && c.slot && c.slot + A.SLOT * 60000 < Date.now()) ? 'held' : c.state;
+
+  function ticketView(c) {
+    const o = staffById(c.ombuds_id), u = q('SELECT * FROM anon_users WHERE n=?').get(c.user_n);
+    return { id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, state: stateOf(c), slot: c.slot, camOff: !!c.cam_off, trainee: c.trainee, joining: c.joining,
+      connection: c.connection, door: c.door, meetUrl: stateOf(c) === 'booked' || stateOf(c) === 'held' ? c.meet_url : null,
+      region: u ? u.region : '', lang: u ? u.lang : '',
+      ombuds: o ? { id: o.id, name: o.name, g: o.g, off: o.off, tz: o.tz, langs: o.langs } : null };
+  }
+  const contactByToken = tk => { if (typeof tk !== 'string' || tk.length < 16 || tk.length > 200) return null; return q('SELECT * FROM contacts WHERE token_hash=?').get(D.sha(tk)); };
+
+  function generalise(c) {
+    q("UPDATE contacts SET token_hash=NULL, slot=NULL, meet_url=NULL, case_no=NULL, state='generalised' WHERE m=?").run(c.m);
+  }
+  /* The nightly job: 30 days after the last conversation the exact time, the ticket and the video link are deleted. The numbered rows stay. */
+  function purge(now = Date.now()) {
+    const rows = q("SELECT m FROM contacts WHERE state IN ('booked','held','done','cancelled') AND last <= ?").all(now - 30 * A.DAY);
+    rows.forEach(r => q("UPDATE contacts SET token_hash=NULL, slot=NULL, meet_url=NULL, case_no=NULL, state='generalised' WHERE m=?").run(r.m));
+    q('DELETE FROM sessions WHERE exp < ?').run(now);
+    return rows.length;
+  }
+
+  /* ---------- sessions (staff only) ---------- */
+  function parseCookies(req) { const o = {}; String(req.headers.cookie || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); }); return o; }
+  function sessionUser(req) {
+    const sid = parseCookies(req).rs; if (!sid) return null;
+    const s = q('SELECT * FROM sessions WHERE h=? AND exp>?').get(D.sha(sid), Date.now());
+    if (!s) return null;
+    const u = staffById(s.staff_id); return u && u.status !== 'closed' ? u : null;
+  }
+  function requireUser(req) { const u = sessionUser(req); if (!u) throw new HttpError(401, 'Please sign in.', 'auth'); return u; }
+  const privateProfile = u => ({ id: u.id, email: u.email, role: u.role, name: u.name || u.invitedName, tz: u.tz, off: u.off, status: u.status, limit: u.limit, langs: u.langs, g: u.g, reg: u.reg, sentBack: u.sentBack, hasPending: !!u.pending });
+
+  /* ---------- the routes ---------- */
+  const R = {};
+  const route = (method, p, fn) => { R[method + ' ' + p] = fn; };
+
+  route('GET', '/api/health', () => ({ ok: true, live: true }));
+
+  route('GET', '/api/panel', () => {
+    const rows = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
+    return { ombuds: rows.map(o => Object.assign(D.publicOmbuds(o), { slots: slotsOf(o) })), now: Date.now() };
+  });
+
+  route('POST', '/api/counters', (req, body, ctx) => {
+    limit('cnt:' + ctx.ip, 60, 60e3);
+    const c = body && body.c; if (!c || typeof c !== 'object') throw bad('No counters.');
+    const keys = Object.keys(c).slice(0, 40);
+    db.exec('BEGIN'); try { keys.forEach(k => { const n = Math.min(5, Math.max(1, Math.floor(+c[k] || 0))); if (COUNTER_RX.test(k)) count(k, n); }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    return { ok: true };
+  });
+
+  route('POST', '/api/book', async (req, b, ctx) => {
+    limit('book:' + ctx.ip, 12, 3600e3);
+    const o = liveOmbuds(b.ombudsId); if (!o) throw bad('That person is not taking bookings right now.', 'gone');
+    const slot = Math.floor(+b.slot);
+    if (!slotsOf(o).includes(slot)) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken');
+    const lang = LANG_IDS.has(b.lang) && o.langs.includes(b.lang) ? b.lang : o.langs[0];
+    const region = REGION_IDS.has(b.region) ? b.region : '';
+    const pick = (v, ok, d) => ok.includes(v) ? v : d;
+    if (!['yes', 'no'].includes(b.trainee)) throw bad('Please answer the trainee question.');
+    const meet = await createMeeting();
+    const token = crypto.randomBytes(16).toString('hex'), now = Date.now(), y = new Date().getFullYear();
+    let m;
+    db.exec('BEGIN');
+    try {
+      // re-check inside the transaction: another visitor may have booked while the video link was being made
+      if (!slotsOf(o).includes(slot)) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken');
+      const u = q('INSERT INTO anon_users(region,lang) VALUES(?,?)').run(region, lang);
+      count('case_' + y); const seq = q('SELECT v FROM counters WHERE k=?').get('case_' + y).v;
+      const r = q(`INSERT INTO contacts(user_n,ombuds_id,slot,week,last,token_hash,state,case_no,cam_off,trainee,joining,connection,door,heard,meet_url)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(u.lastInsertRowid, o.id, slot, D.weekOf(slot), slot, D.sha(token), 'booked', y + '-' + String(seq).padStart(4, '0'),
+        b.camOff ? 1 : 0, b.trainee, pick(b.joining, ['me', 'one', 'few'], 'me'), pick(b.connection, ['none', 'some', 'rather'], 'none'),
+        pick(b.door, ['browse', 'narrow'], 'narrow'), HEARD.has(b.heard) ? b.heard : '(not answered)', meet.url);
+      m = r.lastInsertRowid;
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); if (e && /UNIQUE/.test(String(e.message))) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken'); throw e; }
+    count('s_booked'); count('conv_' + pick(b.door, ['browse', 'narrow'], 'narrow'));
+    return { token, ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(m)) };
+  });
+
+  route('POST', '/api/ticket', (req, b, ctx) => {
+    limit('tk:' + ctx.ip, 60, 60e3);
+    const c = contactByToken(b.token); if (!c || c.state === 'generalised') throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
+    return { ticket: ticketView(c) };
+  });
+
+  route('POST', '/api/ticket/cancel', (req, b, ctx) => {
+    limit('tk:' + ctx.ip, 60, 60e3);
+    const c = contactByToken(b.token); if (!c) throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
+    if (c.state !== 'booked') return { ticket: ticketView(c) };
+    q("UPDATE contacts SET state='cancelled', slot=NULL, meet_url=NULL, last=? WHERE m=?").run(Date.now(), c.m);
+    count('s_cancel');
+    return { ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(c.m)) };
+  });
+
+  route('POST', '/api/ticket/delete', (req, b, ctx) => {
+    limit('tk:' + ctx.ip, 60, 60e3);
+    const c = contactByToken(b.token); if (!c) throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
+    generalise(c); return { ok: true };
+  });
+
+  /* Move a booking to another time, in one step, so a visitor who changes their mind never loses the time they already have. */
+  route('POST', '/api/ticket/reschedule', (req, b, ctx) => {
+    limit('tk:' + ctx.ip, 30, 60e3);
+    const c = contactByToken(b.token); if (!c || c.state === 'generalised') throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
+    if (stateOf(c) !== 'booked') throw bad('This booking can no longer be moved.');
+    const o = liveOmbuds(c.ombuds_id); if (!o) throw bad('That person is not taking bookings right now.', 'gone');
+    const slot = Math.floor(+b.slot);
+    if (!slotsOf(o, c.m).includes(slot)) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken');
+    try { q('UPDATE contacts SET slot=?, week=?, last=? WHERE m=?').run(slot, D.weekOf(slot), slot, c.m); }
+    catch (e) { if (/UNIQUE/.test(String(e.message))) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken'); throw e; }
+    return { ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(c.m)) };
+  });
+
+  route('POST', '/api/survey', (req, b, ctx) => {
+    limit('sv:' + ctx.ip, 10, 3600e3);
+    const a = {}, ans = b.a && typeof b.a === 'object' ? b.a : {};
+    const SV = ref.SURVEY || null;
+    for (const k of Object.keys(ans).slice(0, 12)) if (/^q\d{1,2}$/.test(k) && typeof ans[k] === 'string' && ans[k].length <= 120) a[k] = ans[k];
+    const comment = typeof b.comment === 'string' ? b.comment.trim().slice(0, 1500) : '';
+    if (!Object.keys(a).length && !comment) throw bad('Please answer at least one question.');
+    if (PII_RX.test(comment)) throw bad('Your comment looks like it contains an email address or a phone number. Please remove it: this survey is anonymous and we do not want to hold contact details.');
+    // no ticket, no contact, no exact time: just the week
+    q('INSERT INTO survey(week,a,comment) VALUES(?,?,?)').run(D.weekOf(Date.now()), JSON.stringify(a), comment || null);
+    return { ok: true };
+  });
+
+  route('POST', '/api/concern', (req, b, ctx) => {
+    limit('cn:' + ctx.ip, 5, 3600e3);
+    if (!CONCERN_CATS.includes(b.cat) && !(typeof b.cat === 'string' && b.cat.length < 80)) throw bad('Please choose what kind of concern it is.');
+    const text = typeof b.text === 'string' ? b.text.trim().slice(0, 2000) : '';
+    if (PII_RX.test(text)) throw bad('Your message looks like it contains an email address or a phone number. Please remove it. This form is anonymous and we do not want to hold contact details.');
+    q('INSERT INTO concerns(week,cat,text) VALUES(?,?,?)').run(D.weekOf(Date.now()), String(b.cat).slice(0, 80), text || null);
+    return { ok: true };
+  });
+
+  /* ---------- staff: sign in, workspace ---------- */
+  route('POST', '/api/login', (req, b, ctx, res) => {
+    const email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
+    limit('login:' + ctx.ip, 20, 15 * 60e3); limit('loginE:' + email, 6, 15 * 60e3);
+    const row = q('SELECT * FROM staff WHERE email=?').get(email);
+    // do the hashing work even for unknown emails, so timing does not reveal which addresses exist
+    const ok = D.checkPassword(pw, row ? row.pass : 's1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA');
+    if (!row || !ok || row.status === 'closed') throw new HttpError(401, 'That email and password do not match.', 'login');
+    const sid = crypto.randomBytes(24).toString('base64url');
+    q('INSERT INTO sessions(h,staff_id,exp) VALUES(?,?,?)').run(D.sha(sid), row.id, Date.now() + SESSION_MS);
+    ctx.setCookie(`rs=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}${ctx.secure ? '; Secure' : ''}`);
+    return { user: privateProfile(D.toOmbuds(row)) };
+  });
+  route('POST', '/api/logout', (req, b, ctx) => {
+    const sid = parseCookies(req).rs; if (sid) q('DELETE FROM sessions WHERE h=?').run(D.sha(sid));
+    ctx.setCookie(`rs=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${ctx.secure ? '; Secure' : ''}`);
+    return { ok: true };
+  });
+  route('GET', '/api/me', req => ({ user: privateProfile(requireUser(req)) }));
+
+  route('GET', '/api/me/bookings', req => {
+    const u = requireUser(req), now = Date.now();
+    const rows = q("SELECT c.*, a.region AS a_region, a.lang AS a_lang FROM contacts c JOIN anon_users a ON a.n=c.user_n WHERE c.ombuds_id=? AND c.state IN ('booked','held','done') ORDER BY c.slot DESC LIMIT 300").all(u.id);
+    const mine = rows.map(c => ({ id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, slot: c.slot, state: stateOf(c), lang: c.a_lang, region: c.a_region,
+      camOff: !!c.cam_off, trainee: c.trainee, joining: c.joining, connection: c.connection, meetUrl: c.meet_url }));
+    return { upcoming: mine.filter(c => c.state === 'booked').reverse(), past: mine.filter(c => c.state !== 'booked'), now,
+      limit: u.limit, usedThisMonth: mine.filter(c => c.slot && A.monthKey(c.slot) === A.monthKey(now) && c.state !== 'cancelled').length };
+  });
+
+  route('GET', '/api/me/availability', req => {
+    const u = requireUser(req);
+    return { tpl: u.tpl, ovr: u.ovr, off: u.off, tz: u.tz, status: u.status, limit: u.limit, nextSlots: slotsOf(u).slice(0, 6) };
+  });
+  route('PUT', '/api/me/availability', (req, b) => {
+    const u = requireUser(req);
+    let tpl, ovr;
+    try { tpl = A.cleanTemplate(b.tpl); ovr = A.cleanOverrides(b.ovr); } catch (e) { throw bad(e.message); }
+    q('UPDATE staff SET tpl=?, ovr=? WHERE id=?').run(JSON.stringify(tpl), JSON.stringify(ovr), u.id);
+    if (PR.LIMITS.includes(+b.limit)) q('UPDATE staff SET limit_m=? WHERE id=?').run(+b.limit, u.id);   // the monthly limit applies at once
+    const fresh = staffById(u.id);
+    return { ok: true, tpl: fresh.tpl, ovr: fresh.ovr, limit: fresh.limit, slotCount: slotsOf(fresh).length, nextSlots: slotsOf(fresh).slice(0, 6) };
+  });
+
+  route('POST', '/api/me/password', (req, b, ctx) => {
+    const u = requireUser(req); limit('pw:' + u.id, 8, 3600e3);
+    const row = q('SELECT pass FROM staff WHERE id=?').get(u.id);
+    if (!D.checkPassword(String(b.current || ''), row.pass)) throw new HttpError(400, 'Your current password is not right.', 'pw');
+    const np = String(b.next || '');
+    if (np.length < 10) throw bad('Please choose a password of at least 10 characters.');
+    if (np.toLowerCase() === String(u.email).toLowerCase()) throw bad('Your password cannot be your email address.');
+    q('UPDATE staff SET pass=? WHERE id=?').run(D.hashPassword(np), u.id);
+    const keep = D.sha(parseCookies(req).rs || '');
+    q('DELETE FROM sessions WHERE staff_id=? AND h<>?').run(u.id, keep);   // sign out every other device
+    return { ok: true };
+  });
+
+
+  /* ====================== onboarding ======================
+     PM invites by email -> the person fills in their details (draft saved on the server, keyed by the private link)
+     -> creates their account with a password or Google -> waits for approval -> goes live.
+     Availability and the monthly limit apply at once; anything a visitor reads, or that affects matching, waits for approval. */
+  const requireAdmin = req => { const u = requireUser(req); if (!['pm', 'director'].includes(u.role)) throw new HttpError(403, 'Only the Project Manager can do that.', 'forbidden'); return u; };
+  const newToken = () => crypto.randomBytes(24).toString('base64url');
+  const rowById = id => q('SELECT * FROM staff WHERE id=?').get(id);
+  const inviteRow = tk => { if (typeof tk !== 'string' || tk.length < 20 || tk.length > 100) return null;
+    const r = q('SELECT * FROM staff WHERE invite_hash=? AND invite_exp>?').get(D.sha(tk), Date.now()); return r && r.status === 'invited' ? r : null; };
+  const startSession = (id, ctx) => { const sid = crypto.randomBytes(24).toString('base64url');
+    q('INSERT INTO sessions(h,staff_id,exp) VALUES(?,?,?)').run(D.sha(sid), id, Date.now() + SESSION_MS);
+    ctx.setCookie(`rs=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}${ctx.secure ? '; Secure' : ''}`); };
+  const blankForm = (name) => ({ name: name || '', legal: '', g: '', speaks: 'anyone', reg: '', city: '', temple: '', tz: '', lvl: {}, skills: [], domains: [], yrs: '', oyrs: '', expCats: [], seva: '', shown: { seva: false, temple: false, city: false }, exR: [], exT: [], bio: '' });
+  const availOf = o => ({ tpl: o.tpl || {}, ovr: o.ovr || {}, limit: o.limit || 3 });
+  function cleanAvail(b) {
+    let tpl, ovr; try { tpl = A.cleanTemplate(b.tpl || {}); ovr = A.cleanOverrides(b.ovr || {}); } catch (e) { throw bad(e.message); }
+    const limit = PR.LIMITS.includes(+b.limit) ? +b.limit : 3; return { tpl, ovr, limit }; }
+  const hasHours = tpl => Object.values(tpl).some(ws => ws.length);
+
+  route('POST', '/api/admin/invite', (req, b) => {
+    const u = requireAdmin(req);
+    const name = String(b.name || '').trim(), email = String(b.email || '').trim().toLowerCase();
+    if (name.length < 2 || name.length > 80) throw bad('Please enter the name to greet them by.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('That does not look like an email address.');
+    if (q('SELECT 1 FROM staff WHERE email=?').get(email)) throw new HttpError(409, 'Someone with that email address already has an account or an invitation.', 'exists');
+    const id = 'u' + crypto.randomBytes(4).toString('hex'), tk = newToken();
+    q(`INSERT INTO staff(id,email,role,status,invited_name,name,created,invite_hash,invite_exp,langs,g,reg,utc_off,tz,limit_m) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, email, 'ombuds', 'invited', name, name, Date.now(), D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, '[]', '', '', 0, 'UTC+0', 3);
+    return { id, token: tk, days: INVITE_DAYS };
+  });
+  route('POST', '/api/admin/reinvite', (req, b) => {
+    requireAdmin(req); const r = rowById(b.id);
+    if (!r || r.status !== 'invited') throw bad('Only people who have not yet submitted can be re-invited.');
+    const tk = newToken(); q('UPDATE staff SET invite_hash=?, invite_exp=? WHERE id=?').run(D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, r.id);
+    return { id: r.id, token: tk, days: INVITE_DAYS };
+  });
+
+  function adminRow(r) {
+    const o = D.toOmbuds(r), cur = PR.formOf(o, ref), complete = !PR.cleanDetails(cur, ref).problems;
+    const proposed = o.pending || null;
+    return { id: o.id, email: o.email, role: o.role, status: o.status, sample: o.sample, sentBack: o.sentBack, name: o.name, legal: o.legalName, hasLogin: !!r.pass || !!r.google_sub,
+      langs: o.langs, reg: o.reg, tz: o.tz, seva: o.seva, temple: o.temple, city: o.city, limit: o.limit, complete, invitedName: o.invitedName, submitted: o.submitted,
+      invitePending: !!r.invite_hash, inviteExpired: !!r.invite_hash && r.invite_exp < Date.now(),
+      nextSlot: o.status === 'live' ? (slotsOf(o)[0] || null) : null, slotCount: o.status === 'live' ? slotsOf(o).length : 0,
+      review: o.status === 'pending' ? { current: null, proposed: cur, changed: Object.keys(cur) } : proposed ? { current: cur, proposed, changed: PR.diff(cur, proposed) } : null };
+  }
+  route('GET', '/api/admin/ombuds', req => { requireAdmin(req);
+    const rows = q("SELECT * FROM staff WHERE role='ombuds' ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'invited' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, name").all();
+    return { ombuds: rows.map(adminRow), reasons: SEND_BACK_REASONS, google: G.configured() }; });
+
+  route('POST', '/api/admin/approve', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r) throw bad('Not found.');
+    const o = D.toOmbuds(r);
+    if (r.status === 'pending') { q("UPDATE staff SET status='live', sent_back=NULL, pending=NULL, draft=NULL WHERE id=?").run(r.id); }
+    else if (r.status === 'live' && o.pending) {
+      const c = PR.applyColumns(o.pending, ref), keys = Object.keys(c);
+      q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, pending=NULL, sent_back=NULL, draft=NULL WHERE id=?`).run(...keys.map(k => c[k]), r.id);
+    } else throw bad('There is nothing waiting for approval.');
+    return { ok: true }; });
+  route('POST', '/api/admin/sendback', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r) throw bad('Not found.');
+    if (!SEND_BACK_REASONS.includes(b.reason)) throw bad('Please choose a reason from the list.');
+    const o = D.toOmbuds(r);
+    if (r.status === 'pending') q("UPDATE staff SET status='invited', sent_back=? WHERE id=?").run(b.reason, r.id);
+    else if (r.status === 'live' && o.pending) q('UPDATE staff SET draft=?, pending=NULL, sent_back=? WHERE id=?').run(JSON.stringify(o.pending), b.reason, r.id);
+    else throw bad('There is nothing waiting for approval.');
+    return { ok: true }; });
+  route('POST', '/api/admin/pause', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r || r.status !== 'live') throw bad('Only a live ombuds can be paused.'); q("UPDATE staff SET status='paused' WHERE id=?").run(r.id); return { ok: true }; });
+  route('POST', '/api/admin/resume', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r || r.status !== 'paused') throw bad('Only a paused ombuds can be resumed.'); q("UPDATE staff SET status='live' WHERE id=?").run(r.id); return { ok: true }; });
+
+  route('GET', '/api/admin/coverage', req => { requireAdmin(req);
+    const live = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
+    const tally = (list, f) => { const m = {}; list.forEach(o => f(o).forEach(k => { m[k] = (m[k] || 0) + 1; })); return m; };
+    const langs = tally(live, o => o.langs), regs = tally(live, o => [o.reg]), skills = tally(live, o => o.skills), cats = tally(live, o => o.expCats.map(String));
+    return { live: live.length, langs, regs, skills, cats,
+      gapRegions: ref.REGIONS.filter(r => !regs[r.id]).map(r => r.label), gapLangs: Object.keys(ref.LANGS).filter(k => !langs[k]).map(k => ref.LANGS[k]),
+      gapCats: ref.CATS.map((c, i) => [c[0], i]).filter(([, i]) => !cats[i]).map(([n]) => n) }; });
+
+  /* --- the invited person (no account yet): everything is keyed by the private link --- */
+  route('POST', '/api/join/get', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
+    const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used. Ask the Project Manager for a new one.', 'invite');
+    const o = D.toOmbuds(r), d = r.draft ? P2(r.draft) : null;
+    return { name: o.invitedName, email: o.email, sentBack: o.sentBack, google: G.configured(),
+      form: d && d.form ? d.form : (o.name && o.legalName ? PR.formOf(o, ref) : blankForm(o.invitedName)), avail: d && d.avail ? d.avail : (hasHours(o.tpl) ? availOf(o) : { tpl: {}, ovr: {}, limit: 3 }) }; });
+  const P2 = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  route('POST', '/api/join/save', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
+    const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
+    const c = PR.cleanDetails(b.form, ref, true); let avail = { tpl: {}, ovr: {}, limit: 3 }; try { avail = cleanAvail(b.avail || {}); } catch (e) { /* keep an unfinished schedule as empty */ }
+    q('UPDATE staff SET draft=? WHERE id=?').run(JSON.stringify({ form: c.value, avail }), r.id); return { ok: true }; });
+  function finalizeJoin(r, form, avail, passHash, googleSub, ctx) {
+    const cols = PR.applyColumns(form, ref), keys = Object.keys(cols);
+    q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, tpl=?, ovr=?, limit_m=?, pass=COALESCE(?,pass), google_sub=COALESCE(?,google_sub), status='pending', sent_back=NULL, draft=NULL, pending=NULL, submitted=?, invite_hash=NULL, invite_exp=NULL WHERE id=?`)
+      .run(...keys.map(k => cols[k]), JSON.stringify(avail.tpl), JSON.stringify(avail.ovr), avail.limit, passHash, googleSub, Date.now(), r.id);
+    startSession(r.id, ctx);
+  }
+  route('POST', '/api/join/submit', (req, b, ctx) => { limit('join:' + ctx.ip, 20, 60e3);
+    const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
+    const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
+    const avail = cleanAvail(b.avail || {}); if (!hasHours(avail.tpl)) { const e = new HttpError(422, 'Please open at least one window of time in your usual week.', 'incomplete'); e.problems = { avail: 'Please open at least one window of time in your usual week.' }; throw e; }
+    const pw = String(b.password || ''); if (pw.length < 10) { const e = new HttpError(422, 'Please choose a password of at least 10 characters.', 'incomplete'); e.problems = { password: 'Please choose a password of at least 10 characters.' }; throw e; }
+    finalizeJoin(r, c.value, avail, D.hashPassword(pw), null, ctx); return { ok: true }; });
+
+  /* --- Google --- */
+  route('GET', '/api/auth/config', () => ({ google: G.configured() }));
+  const joinErr = (msg, tk) => ({ __redirect: '/#join/' + encodeURIComponent(tk || '') + '?e=' + encodeURIComponent(msg) });
+  route('GET', '/api/auth/google/start', (req, b, ctx) => {
+    if (!G.configured()) throw bad('Google sign-in is not set up yet.');
+    const url = new URL(req.url, 'http://x'), invite = url.searchParams.get('invite') || '', st = G.newState();
+    ctx.setCookie(`gs=${st}.${invite}; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=600${ctx.secure ? '; Secure' : ''}`);
+    return { __redirect: G.authUrl(req, st) }; });
+  route('GET', '/api/auth/google/callback', async (req, b, ctx) => {
+    const url = new URL(req.url, 'http://x'), st = url.searchParams.get('state') || '', code = url.searchParams.get('code');
+    const ck = parseCookies(req).gs || '', i = ck.indexOf('.'), want = ck.slice(0, i), invite = ck.slice(i + 1);
+    ctx.setCookie(`gs=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0${ctx.secure ? '; Secure' : ''}`);
+    if (!code || !st || st !== want) return invite ? joinErr('Google sign-in was cancelled. You can try again.', invite) : { __redirect: '/#signin?e=cancelled' };
+    let g; try { g = await G.exchange(req, code); } catch (e) { console.error('[google]', e.message); return invite ? joinErr('Google sign-in did not work. You can use a password instead.', invite) : { __redirect: '/#signin?e=google' }; }
+    if (invite) {
+      const r = inviteRow(invite); if (!r) return joinErr('This invitation link has expired or has already been used.', invite);
+      if (r.email !== g.email) return joinErr(`That Google account is ${g.email}. The invitation was sent to a different address, so please use the Google account it was sent to, or a password.`, invite);
+      const d = P2(r.draft || 'null') || {}, c = PR.cleanDetails(d.form, ref);
+      if (c.problems || !d.avail || !hasHours(d.avail.tpl || {})) return joinErr('Please finish your details and your usual week first, then continue with Google.', invite);
+      finalizeJoin(r, c.value, cleanAvail(d.avail), null, g.sub, ctx); return { __redirect: '/#me' };
+    }
+    const row = q('SELECT * FROM staff WHERE email=?').get(g.email);
+    if (!row || row.status === 'closed' || row.status === 'invited' || (row.google_sub && row.google_sub !== g.sub)) return { __redirect: '/#signin?e=noaccount' };
+    if (!row.google_sub) q('UPDATE staff SET google_sub=? WHERE id=?').run(g.sub, row.id);
+    startSession(row.id, ctx); return { __redirect: '/#me' }; });
+
+  /* --- the ombuds' own profile page: edit any time --- */
+  route('GET', '/api/me/profile', req => { const u = requireUser(req);
+    const cur = PR.formOf(u, ref), draft = u.pending || (P2(q('SELECT draft FROM staff WHERE id=?').get(u.id).draft || 'null') || {}).form || null;
+    return { form: draft || cur, live: cur, status: u.status, pending: !!u.pending, changed: u.pending ? PR.diff(cur, u.pending) : [], sentBack: u.sentBack, limit: u.limit }; });
+  route('PUT', '/api/me/profile', (req, b) => { const u = requireUser(req);
+    if (u.role !== 'ombuds') throw bad('This page is for ombuds.');
+    const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
+    const lim = PR.LIMITS.includes(+b.limit) ? +b.limit : u.limit; q('UPDATE staff SET limit_m=? WHERE id=?').run(lim, u.id);   // the monthly limit applies at once
+    const cur = PR.formOf(u, ref);
+    if (u.status === 'live') {
+      const changed = PR.diff(cur, c.value);
+      q('UPDATE staff SET pending=?, draft=NULL, sent_back=NULL WHERE id=?').run(changed.length ? JSON.stringify(c.value) : null, u.id);
+      return { ok: true, status: 'live', pending: changed.length > 0, changed };
+    }
+    // invited/pending/paused: details are not visible to anyone yet, so they are saved straight away
+    const cols = PR.applyColumns(c.value, ref), keys = Object.keys(cols);
+    q(`UPDATE staff SET ${keys.map(k => k + '=?').join(', ')}, status=CASE WHEN status='paused' THEN 'paused' ELSE 'pending' END, sent_back=NULL, draft=NULL, submitted=COALESCE(submitted,?) WHERE id=?`).run(...keys.map(k => cols[k]), Date.now(), u.id);
+    return { ok: true, status: u.status === 'paused' ? 'paused' : 'pending', pending: u.status !== 'paused', changed: [] }; });
+
+  /* ---------- dispatcher ---------- */
+  async function handle(req, res, ctx) {
+    const url = new URL(req.url, 'http://x'), key = req.method + ' ' + url.pathname;
+    const fn = R[key];
+    if (!fn) { if (Object.keys(R).some(k => k.endsWith(' ' + url.pathname))) throw new HttpError(405, 'Method not allowed'); throw new HttpError(404, 'Not found'); }
+    let body = {};
+    if (req.method === 'POST' || req.method === 'PUT') {
+      if (!/^application\/json/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'JSON only.');
+      body = await readJson(req);
+    }
+    return fn(req, body, ctx, res);
+  }
+  return { handle, purge, HttpError, count };
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let n = 0; const chunks = [];
+    req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpError(413, 'Too large.')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(bad('That was not valid JSON.')); } });
+    req.on('error', reject);
+  });
+}
+
+module.exports = { createApi, HttpError };

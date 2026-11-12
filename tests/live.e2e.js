@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+'use strict';
+/* Browser tests for the working (live) version: real server, real SQLite (in memory), headless Chromium.
+   Run: node tests/live.e2e.js */
+const assert = require('assert');
+const { chromium } = require('playwright');
+const { createServer } = require('../server.js');
+const D = require('../server/db');
+
+let passed = 0, failed = 0;
+async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ ' + name); } catch (e) { failed++; console.log('  ✘ ' + name + '\n      ' + String(e && e.message || e).split('\n').slice(0, 3).join('\n      ')); } }
+
+(async () => {
+  const server = createServer({ dbPath: ':memory:', quiet: true });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  server.db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)").run(D.hashPassword('project manager pass'), Date.now());
+  const browser = await chromium.launch();
+  const problems = [];
+  const watch = p => { p.on('pageerror', e => problems.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); }); };
+  const newPage = async (w = 1100, h = 900) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage(); p.setDefaultTimeout(8000); watch(p); return p; };
+
+  let ticketUrl = '';
+  const v = await newPage();
+  await v.goto(base); await v.waitForSelector('h1');
+
+  await test('live mode starts: no demo bar, no demo notes, sample profiles marked', async () => {
+    assert.equal(await v.locator('#demobar').isVisible(), false);
+    await v.goto(base + '#book'); await v.click('[data-act=door][data-d=browse]');
+    assert.ok(await v.locator('.profile').count() >= 12);
+    const txt = await v.locator('main').innerText(); assert.ok(/sample entries/i.test(txt)); assert.ok(!/fictional/i.test(await v.locator('footer').innerText()));
+  });
+
+  await test('a visitor books a conversation and gets a real ticket with a video link', async () => {
+    await v.click('[data-act=choose] >> nth=0'); await v.click('[data-act=conn][data-a=none]');
+    await v.click('.slot >> nth=0'); await v.check('input[name=tr][value=no]'); await v.click('[data-act=book]');
+    await v.waitForURL(/#ticket\//); await v.waitForSelector('text=You are booked.');
+    ticketUrl = v.url();
+    const link = await v.locator('#meetlink').innerText(); assert.match(link, /^https:\/\//);
+    assert.ok(await v.locator('text=contact-1').count() > 0);
+    assert.equal(await v.locator('input[name*=email], input[name*=phone], input[type=tel]').count(), 0);
+  });
+
+  await test('the ticket survives a reload and a brand-new browser; a wrong link says so', async () => {
+    await v.reload(); await v.waitForSelector('text=You are booked.');
+    const o = await newPage(); await o.goto(ticketUrl); await o.waitForSelector('text=You are booked.');
+    const w = await newPage(); await w.goto(base + '#ticket/' + '0'.repeat(32)); await w.waitForSelector('text=We cannot find this ticket.');
+  });
+
+  await test('reschedule moves the booking in one step without losing it', async () => {
+    await v.click('[data-act=reschedTicket]'); await v.waitForSelector('text=Choose a new time');
+    await v.click('.slot >> nth=2'); await v.waitForSelector('text=moved to the new time');
+    assert.ok(await v.locator('text=You are booked.').count() > 0);
+  });
+
+  await test('cancelling releases the time', async () => {
+    await v.click('[data-act=askCancel]'); await v.click('[data-act=cancelTicket]'); await v.waitForSelector('text=This booking was cancelled.');
+    assert.equal(server.db.prepare("SELECT COUNT(*) n FROM contacts WHERE state='booked'").get().n, 0);
+  });
+
+  await test('the survey and the concern form work and refuse contact details', async () => {
+    await v.goto(base + '#survey'); await v.click('input[name=sv-q1][value=Yes]');
+    await v.fill('#svc', 'email me at a@b.com'); await v.click('[data-act=subSurvey]'); await v.waitForSelector('text=looks like it contains an email');
+    await v.fill('#svc', 'Thank you'); await v.click('[data-act=subSurvey]'); await v.waitForSelector('text=Thank you.');
+    assert.equal(server.db.prepare('SELECT COUNT(*) n FROM survey').get().n, 1);
+  });
+
+  /* ---------- onboarding, end to end ---------- */
+  const admin = await newPage();
+  let inviteLink = '';
+  await test('the Project Manager signs in and creates an invitation', async () => {
+    await admin.goto(base + '#signin'); await admin.fill('#si-email', 'pm@example.org'); await admin.fill('#si-pw', 'project manager pass'); await admin.click('button[type=submit]');
+    await admin.waitForURL(/#me/); await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding');
+    await admin.click('#adt-invite'); await admin.fill('#iv-n', 'Gopāla Dāsa'); await admin.fill('#iv-e', 'gopal@example.org'); await admin.click('button[type=submit]');
+    await admin.waitForSelector('#ivlink'); inviteLink = await admin.inputValue('#ivlink'); assert.match(inviteLink, /#join\/[\w-]{20,}/);
+  });
+
+  const o = await newPage(390, 800);
+  await test('the invited ombuds completes the wizard on a phone-sized screen and submits', async () => {
+    await o.goto(inviteLink); await o.waitForSelector('text=Welcome, Gopāla');
+    await o.click('[data-act=jnNext]'); await o.waitForSelector('text=legal name is needed');           // incomplete: friendly message, not a crash
+    await o.fill('#f-jn-legal', 'Gopal Menon'); await o.check('input[data-f=g][value=m]'); await o.selectOption('#f-jn-reg', 'inS'); await o.selectOption('#f-jn-tz', 'UTC+5:30');
+    await o.click('[data-act=jnNext]'); await o.waitForSelector('text=could I help someone who is crying');
+    await o.click('[data-act=jnNext]'); await o.waitForSelector('text=fluent or native');
+    await o.selectOption('#l-jn-ta', 'native'); await o.selectOption('#l-jn-en', 'fluent'); await o.click('[data-act=jnNext]');
+    await o.waitForSelector('text=What you bring');
+    await o.click('[data-k=skills][data-v="Active listening"]'); await o.click('[data-k=expCats][data-v="1"]');
+    await o.selectOption('#f-jn-yrs', '10–20'); await o.selectOption('#f-jn-oyrs', '2–5'); await o.selectOption('#f-jn-seva', 'Educator'); await o.click('[data-act=jnNext]');
+    await o.waitForSelector('text=Limits and introduction');
+    await o.fill('#f-jn-bio', 'I taught for twenty years and now mostly listen. I will not hurry you.'); await o.click('[data-act=jnNext]');
+    await o.waitForSelector('text=Your usual week');
+    await o.click('[data-act=jnNext]'); await o.waitForSelector('text=open at least one window');
+    await o.check('[data-act=avToggle][data-key="t:1"]'); await o.check('[data-act=avToggle][data-key="t:3"]'); await o.click('[data-act=jnNext]');
+    await o.waitForSelector('text=Create your account');
+    assert.ok(await o.locator('text=Held for the Project Manager only').count() > 0);
+    await o.click('[data-act=jnSubmit]'); await o.waitForSelector('text=Password');                                  // password missing -> message
+    await o.fill('#jn-pw', 'a long enough password'); await o.click('[data-act=jnSubmit]'); await o.waitForSelector('text=Waiting for approval');
+    assert.equal(await o.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390px');
+  });
+
+  await test('the visitor panel does not show them yet; the PM sees the review with the legal name', async () => {
+    const before = await (await fetch(base + 'api/panel')).json(); assert.ok(!before.ombuds.some(x => x.name === 'Gopāla Dāsa'));
+    await admin.goto(base + '#admin'); await admin.reload(); await admin.waitForSelector('text=New ombuds, first submission');
+    assert.ok(await admin.locator('text=Gopal Menon').count() > 0);
+    await admin.click('[data-act=adApprove]'); await admin.waitForSelector('text=It is live now.');
+    const after = await (await fetch(base + 'api/panel')).json(); const g = after.ombuds.find(x => x.name === 'Gopāla Dāsa');
+    assert.ok(g && g.slots.length > 0); assert.ok(!JSON.stringify(g).includes('Menon'));
+  });
+
+  await test('the ombuds edits their profile (waits for approval) and schedule (applies at once), including one particular date', async () => {
+    await o.goto(base + '#me'); await o.waitForSelector('text=Welcome, Gopāla');
+    await o.click('#tab-prof'); await o.waitForSelector('text=Preview: what a visitor reads');
+    await o.fill('#f-pf-bio', 'A newer introduction, long enough to pass, and written in my own words.'); await o.click('[data-act=pfSave]'); await o.waitForSelector('text=Waiting for the Project Manager').catch(async e => { throw new Error(e.message.split('\n')[0] + ' | bar: ' + (await o.locator('#pf-bar').innerText()) + ' | callout: ' + (await o.locator('.callout.bad').allInnerTexts()).join(' / ')); });
+    await o.click('#tab-sched'); await o.waitForSelector('text=Coming weeks');
+    await o.click('[data-act=dayOff] >> nth=0'); await o.waitForSelector('text=Day off'); await o.click('[data-act=avSave]'); await o.waitForSelector('text=Saved.');
+    const row = server.db.prepare("SELECT ovr FROM staff WHERE email='gopal@example.org'").get(); assert.ok(Object.keys(JSON.parse(row.ovr)).length === 1);
+    const pub = await (await fetch(base + 'api/panel')).json(); assert.ok(pub.ombuds.find(x => x.name === 'Gopāla Dāsa').bio.startsWith('I taught'), 'visitors still see the approved text');
+  });
+
+  await test('the new ombuds can be booked by a visitor, and sees the booking as numbers only', async () => {
+    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'Gopāla Dāsa');
+    const b = await (await fetch(base + 'api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ombudsId: g.id, slot: g.slots[0], lang: 'en', region: 'inS', trainee: 'no', joining: 'me', connection: 'none', door: 'browse' }) })).json();
+    assert.ok(b.token);
+    await o.click('#tab-conv'); await o.reload(); await o.waitForSelector('text=anonymous-user-');
+    const txt = await o.locator('main').innerText(); assert.ok(!/@|\+\d{6}/.test(txt));
+  });
+
+  await test('sign out, wrong password message, and the sign-in page offers no Google button until it is configured', async () => {
+    const s = await newPage(); await s.goto(base + '#signin'); await s.fill('#si-email', 'pm@example.org'); await s.fill('#si-pw', 'wrong wrong wrong'); await s.click('button[type=submit]');
+    await s.waitForSelector('text=do not match'); assert.equal(await s.locator('text=Continue with Google').count(), 0);
+  });
+
+  await test('no console errors, page errors or CSP violations in the whole session', async () => {
+    const real = problems.filter(p => !/401|404|409/.test(p));   // expected HTTP errors from the negative tests show up as resource errors
+    assert.deepEqual(real, []);
+  });
+
+  await browser.close(); server.close();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

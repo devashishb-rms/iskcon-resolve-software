@@ -1,0 +1,255 @@
+'use strict';
+/* API tests: booking, tickets, privacy purge, staff login and availability. Run: npm run test:api  (Node 22.13+) */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('../server.js');
+const D = require('../server/db');
+
+let server, base, db;
+test.before(async () => {
+  server = createServer({ dbPath: ':memory:', quiet: true });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = 'http://127.0.0.1:' + server.address().port; db = server.db;
+  db.prepare('UPDATE staff SET email=?, pass=? WHERE id=?').run('o1@example.org', D.hashPassword('correct horse battery'), 'o1');
+});
+test.after(() => server.close());
+
+let cookie = '';
+async function call(method, path, body, withCookie) {
+  const r = await fetch(base + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(withCookie && cookie ? { Cookie: cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  return { status: r.status, body: await r.json().catch(() => null), headers: r.headers };
+}
+const panel = async () => (await call('GET', '/api/panel')).body.ombuds;
+const book = (o, slot, extra) => call('POST', '/api/book', { ombudsId: o, slot, lang: 'en', region: 'inW', trainee: 'no', joining: 'me', connection: 'none', door: 'narrow', ...extra });
+
+test('health and page flag', async () => {
+  assert.equal((await call('GET', '/api/health')).body.ok, true);
+  const html = await (await fetch(base + '/')).text();
+  assert.match(html, /resolve-live/);
+});
+
+test('panel shows live ombuds with slots, and never exposes legal name or email', async () => {
+  const list = await panel();
+  assert.equal(list.length, 12);
+  const o = list.find(x => x.id === 'o1');
+  assert.ok(o.slots.length > 5);
+  assert.equal(o.legal, undefined); assert.equal(o.email, undefined); assert.equal(o.pass, undefined);
+  const min = Date.now() + 48 * 3600e3 - 1000;
+  assert.ok(o.slots.every(s => s >= min), '48-hour minimum notice');
+});
+
+test('booking: ticket, one-time token, double booking refused, nothing personal stored', async () => {
+  const o = (await panel()).find(x => x.id === 'o1'), slot = o.slots[0];
+  const b = await book('o1', slot, { camOff: true, heard: 'A friend' });
+  assert.equal(b.status, 200);
+  assert.match(b.body.token, /^[0-9a-f]{32}$/);
+  assert.equal(b.body.ticket.state, 'booked');
+  assert.match(b.body.ticket.meetUrl, /^https:\/\//);
+  assert.match(b.body.ticket.id, /^contact-\d+$/);
+  // same slot again -> 409
+  const again = await book('o1', slot);
+  assert.equal(again.status, 409);
+  // the slot has left the panel
+  assert.ok(!(await panel()).find(x => x.id === 'o1').slots.includes(slot));
+  // the database holds only the hash of the token, and no free text anywhere in contacts
+  const row = db.prepare('SELECT * FROM contacts WHERE m=?').get(+b.body.ticket.id.split('-')[1]);
+  assert.notEqual(row.token_hash, b.body.token);
+  assert.equal(row.token_hash, D.sha(b.body.token));
+  assert.equal(Object.keys(row).filter(k => /name|email|phone|ip|matter/.test(k)).length, 0);
+  // ticket lookup
+  const t = await call('POST', '/api/ticket', { token: b.body.token });
+  assert.equal(t.body.ticket.slot, slot);
+  assert.equal((await call('POST', '/api/ticket', { token: 'x'.repeat(32) })).status, 404);
+});
+
+test('booking validates the time, the person and the trainee answer', async () => {
+  assert.equal((await book('o1', Date.now() + 3600e3)).status, 409);          // inside 48h / not an offered time
+  assert.equal((await book('nope', 1)).status, 400);
+  const o = (await panel()).find(x => x.id === 'o2');
+  assert.equal((await book('o2', o.slots[0], { trainee: '' })).status, 400);
+});
+
+test('cancel releases the time and clears it from the ticket; reschedule moves it atomically', async () => {
+  const o = (await panel()).find(x => x.id === 'o3'), [s1, s2] = [o.slots[0], o.slots[1]];
+  const b = (await book('o3', s1)).body, tk = b.token;
+  const r = await call('POST', '/api/ticket/reschedule', { token: tk, slot: s2 });
+  assert.equal(r.body.ticket.slot, s2);
+  const after = (await panel()).find(x => x.id === 'o3').slots;
+  assert.ok(after.includes(s1) && !after.includes(s2));
+  assert.equal((await call('POST', '/api/ticket/reschedule', { token: tk, slot: Date.now() + 1000 })).status, 409);
+  const c = await call('POST', '/api/ticket/cancel', { token: tk });
+  assert.equal(c.body.ticket.state, 'cancelled'); assert.equal(c.body.ticket.slot, null); assert.equal(c.body.ticket.meetUrl, null);
+  assert.ok((await panel()).find(x => x.id === 'o3').slots.includes(s2));
+});
+
+test('delete ticket removes everything that could identify the time; purge does the same after 30 days', async () => {
+  const o = (await panel()).find(x => x.id === 'o4'), a = (await book('o4', o.slots[0])).body, b = (await book('o4', o.slots[1])).body;
+  assert.equal((await call('POST', '/api/ticket/delete', { token: a.token })).body.ok, true);
+  assert.equal((await call('POST', '/api/ticket', { token: a.token })).status, 404);
+  const m = +a.ticket.id.split('-')[1], row = db.prepare('SELECT * FROM contacts WHERE m=?').get(m);
+  assert.equal(row.slot, null); assert.equal(row.token_hash, null); assert.equal(row.meet_url, null); assert.equal(row.state, 'generalised');
+  assert.ok(db.prepare('SELECT 1 FROM anon_users WHERE n=?').get(row.user_n), 'the numbered rows stay');
+  // age the second booking by 31 days and run the nightly job
+  db.prepare('UPDATE contacts SET last=? WHERE m=?').run(Date.now() - 31 * 86400e3, +b.ticket.id.split('-')[1]);
+  const { createApi } = require('../server/api'); const n = createApi(db).purge();
+  assert.ok(n >= 1);
+  assert.equal((await call('POST', '/api/ticket', { token: b.token })).status, 404);
+});
+
+test('monthly limit stops further bookings in a month', async () => {
+  db.prepare('UPDATE staff SET limit_m=1 WHERE id=?').run('o5');
+  const o = (await panel()).find(x => x.id === 'o5'), s = o.slots[0], mk = new Date(s).toISOString().slice(0, 7);
+  await book('o5', s);
+  assert.ok((await panel()).find(x => x.id === 'o5').slots.every(x => new Date(x).toISOString().slice(0, 7) !== mk));
+});
+
+test('survey and concern: anonymous, refuse contact details, store only the week', async () => {
+  assert.equal((await call('POST', '/api/survey', { a: { q1: 'Yes' }, comment: 'write me at a@b.com' })).status, 400);
+  assert.equal((await call('POST', '/api/survey', { a: {}, comment: '' })).status, 400);
+  assert.equal((await call('POST', '/api/survey', { a: { q1: 'Yes', q3: 'Agree' }, comment: 'Thank you' })).status, 200);
+  const row = db.prepare('SELECT * FROM survey').get();
+  assert.deepEqual(Object.keys(row).sort(), ['a', 'comment', 'id', 'week']);
+  assert.equal((await call('POST', '/api/concern', { cat: 'Other', text: 'call +91 98765 43210' })).status, 400);
+  assert.equal((await call('POST', '/api/concern', { cat: 'Other', text: 'Short note' })).status, 200);
+});
+
+test('counters accept only known names', async () => {
+  await call('POST', '/api/counters', { c: { door_browse: 1, 'drop table': 3, q_lang_en: 2 } });
+  const ks = db.prepare('SELECT k FROM counters').all().map(r => r.k);
+  assert.ok(ks.includes('door_browse') && ks.includes('q_lang_en') && !ks.includes('drop table'));
+});
+
+test('staff: sample ombuds cannot log in; wrong password refused; session, availability, bookings, password change', async () => {
+  assert.equal((await call('GET', '/api/me/bookings')).status, 401);
+  assert.equal((await call('POST', '/api/login', { email: 'o2@example.org', password: 'whatever12345' })).status, 401);
+  assert.equal((await call('POST', '/api/login', { email: 'o1@example.org', password: 'wrong password!!' })).status, 401);
+  const ok = await call('POST', '/api/login', { email: 'o1@example.org', password: 'correct horse battery' });
+  assert.equal(ok.status, 200);
+  const sc = ok.headers.get('set-cookie'); assert.match(sc, /HttpOnly/); assert.match(sc, /SameSite=Strict/);
+  assert.equal(ok.body.user.legal, undefined);
+  assert.equal((await call('GET', '/api/me', null, true)).body.user.id, 'o1');
+  // availability: bad window refused, good one saved and reflected in the panel
+  assert.equal((await call('PUT', '/api/me/availability', { tpl: { 1: [[600, 630]] }, ovr: {} }, true)).status, 400);
+  const sv = await call('PUT', '/api/me/availability', { tpl: { 1: [[600, 760]], 3: [[1080, 1260]] }, ovr: {} }, true);
+  assert.equal(sv.status, 200); assert.ok(sv.body.slotCount > 0);
+  const o1 = (await panel()).find(x => x.id === 'o1');
+  assert.ok(o1.slots.every(s => [1, 3].includes(new Date(s + 330 * 60000).getUTCDay())), 'only the days now open');
+  const bk = await call('GET', '/api/me/bookings', null, true);
+  assert.ok(bk.body.upcoming.length >= 1);
+  assert.ok(bk.body.upcoming[0].userId.startsWith('anonymous-user-'));
+  // password change signs out nothing here but is checked and enforced
+  assert.equal((await call('POST', '/api/me/password', { current: 'nope', next: 'a much longer password' }, true)).status, 400);
+  assert.equal((await call('POST', '/api/me/password', { current: 'correct horse battery', next: 'short' }, true)).status, 400);
+  assert.equal((await call('POST', '/api/me/password', { current: 'correct horse battery', next: 'a much longer password' }, true)).status, 200);
+  await call('POST', '/api/logout', {}, true);
+  assert.equal((await call('GET', '/api/me', null, true)).status, 401);
+});
+
+test('API refuses non-JSON writes and unknown routes; static mode has no API', async () => {
+  const r = await fetch(base + '/api/counters', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+  assert.equal(r.status, 415);
+  assert.equal((await call('GET', '/api/nothing')).status, 404);
+  const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const h = await fetch('http://127.0.0.1:' + s.address().port + '/api/health'); assert.equal(h.status, 404);
+  assert.match(h.headers.get('content-security-policy'), /connect-src 'none'/);
+  s.close();
+});
+
+/* ---------------- onboarding ---------------- */
+const goodForm = (over = {}) => ({ name: 'Gopāla Dāsa', legal: 'Gopal Menon', g: 'm', speaks: 'anyone', reg: 'inS', city: 'Kochi', temple: '', tz: 'UTC+5:30', lvl: { ta: 'native', en: 'fluent', hi: 'working' },
+  skills: ['Active listening', 'Mediation'], domains: ['Education'], yrs: '10–20', oyrs: '2–5', expCats: [1, 3], seva: 'Educator', shown: { seva: false, temple: false, city: false },
+  exR: [], exT: [], bio: 'I taught for twenty years and now mostly listen. I will not hurry you.', ...over });
+const goodAvail = { tpl: { 2: [[1080, 1260]], 4: [[1080, 1260]] }, ovr: {}, limit: 3 };
+let adminCookie = '', ombCookie = '';
+async function as(who, method, path, body) {
+  const jar = who === 'admin' ? adminCookie : ombCookie;
+  const r = await fetch(base + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(jar ? { Cookie: jar } : {}) }, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
+  const sc = r.headers.get('set-cookie'); if (sc && /^rs=[^;]+/.test(sc)) { if (who === 'admin') adminCookie = sc.split(';')[0]; else ombCookie = sc.split(';')[0]; }
+  return { status: r.status, body: await r.json().catch(() => null), headers: r.headers };
+}
+
+test('onboarding: only the Project Manager can invite; the link is single-use; details are validated', async () => {
+  db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)").run(D.hashPassword('project manager pass'), Date.now());
+  assert.equal((await as('admin', 'POST', '/api/admin/invite', { name: 'Gopāla', email: 'g@example.org' })).status, 401);
+  assert.equal((await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status, 200);
+  assert.equal((await as('admin', 'POST', '/api/admin/invite', { name: 'X', email: 'nope' })).status, 400);
+  const inv = await as('admin', 'POST', '/api/admin/invite', { name: 'Gopāla Dāsa', email: 'Gopal@Example.org' });
+  assert.equal(inv.status, 200); const tk = inv.body.token;
+  assert.equal((await as('admin', 'POST', '/api/admin/invite', { name: 'Again', email: 'gopal@example.org' })).status, 409);
+  // an ombuds-role user cannot use admin routes
+  assert.equal((await call('POST', '/api/login', { email: 'o1@example.org', password: 'a much longer password' })).status, 200);
+  assert.equal((await call('GET', '/api/admin/ombuds', null, true)).status, 403);
+  await call('POST', '/api/logout', {}, true);
+  // the invited person opens the link: sees their name, nothing else about anyone
+  const g = await call('POST', '/api/join/get', { token: tk });
+  assert.equal(g.status, 200); assert.equal(g.body.email, 'gopal@example.org'); assert.equal(g.body.form.name, 'Gopāla Dāsa');
+  assert.equal((await call('POST', '/api/join/get', { token: 'x'.repeat(30) })).status, 404);
+  // incomplete form: field-by-field messages
+  const bad1 = await call('POST', '/api/join/submit', { token: tk, form: goodForm({ legal: '', bio: 'short', lvl: { en: 'working' } }), avail: goodAvail, password: 'a long enough password' });
+  assert.equal(bad1.status, 422); assert.ok(bad1.body.problems.legal && bad1.body.problems.bio && bad1.body.problems.lvl);
+  assert.equal((await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: { tpl: {}, ovr: {} }, password: 'a long enough password' })).status, 422);
+  assert.equal((await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: goodAvail, password: 'short' })).status, 422);
+  // draft save works while incomplete
+  assert.equal((await call('POST', '/api/join/save', { token: tk, form: { name: 'Gopāla Dāsa', bio: 'half' }, avail: goodAvail })).status, 200);
+  assert.equal((await call('POST', '/api/join/get', { token: tk })).body.form.bio, 'half');
+  // submit
+  const sub = await call('POST', '/api/join/submit', { token: tk, form: goodForm(), avail: goodAvail, password: 'a long enough password' });
+  assert.equal(sub.status, 200);
+  assert.equal((await call('POST', '/api/join/get', { token: tk })).status, 404, 'link is single-use');
+  // not on the visitor panel until approved
+  assert.ok(!(await panel()).some(o => o.name === 'Gopāla Dāsa'));
+  globalThis.__gopal = db.prepare("SELECT id FROM staff WHERE email='gopal@example.org'").get().id;
+});
+
+test('onboarding: admin sees legal name; send back keeps answers; approve makes them live; legal name never reaches visitors', async () => {
+  const id = globalThis.__gopal;
+  const list = (await as('admin', 'GET', '/api/admin/ombuds')).body.ombuds, row = list.find(o => o.id === id);
+  assert.equal(row.status, 'pending'); assert.equal(row.legal, 'Gopal Menon'); assert.ok(row.review.changed.length > 5);
+  assert.equal((await as('admin', 'POST', '/api/admin/sendback', { id, reason: 'made up' })).status, 400);
+  assert.equal((await as('admin', 'POST', '/api/admin/sendback', { id, reason: 'Please shorten your introduction' })).status, 200);
+  assert.equal(db.prepare('SELECT status,sent_back FROM staff WHERE id=?').get(id).status, 'invited');
+  assert.equal(db.prepare('SELECT bio FROM staff WHERE id=?').get(id).bio.startsWith('I taught'), true, 'answers kept');
+  // they sign in, see the reason, resubmit
+  assert.equal((await as('omb', 'POST', '/api/login', { email: 'gopal@example.org', password: 'a long enough password' })).status, 200);
+  const pr = (await as('omb', 'GET', '/api/me/profile')).body; assert.equal(pr.sentBack, 'Please shorten your introduction'); assert.equal(pr.form.legal, 'Gopal Menon');
+  assert.equal((await as('omb', 'PUT', '/api/me/profile', { form: goodForm({ bio: 'I listen first, and I will never hurry you through it.' }), limit: 4 })).status, 200);
+  assert.equal(db.prepare('SELECT status FROM staff WHERE id=?').get(id).status, 'pending');
+  assert.equal((await as('admin', 'POST', '/api/admin/approve', { id })).status, 200);
+  const o = (await panel()).find(x => x.id === id);
+  assert.ok(o && o.slots.length > 0 && o.name === 'Gopāla Dāsa');
+  assert.equal(JSON.stringify(o).includes('Menon'), false, 'legal name must not reach visitors');
+  assert.equal(JSON.stringify(o).includes('gopal@'), false);
+  assert.deepEqual(o.langs.sort(), ['en', 'ta'], 'working knowledge is not used for matching');
+});
+
+test('onboarding: live edits wait for approval, but availability and the monthly limit apply at once', async () => {
+  const id = globalThis.__gopal;
+  const edit = await as('omb', 'PUT', '/api/me/profile', { form: goodForm({ bio: 'A new introduction that is long enough to pass the check.', skills: ['Coaching'] }), limit: 2 });
+  assert.equal(edit.body.pending, true); assert.ok(edit.body.changed.includes('bio') && edit.body.changed.includes('skills'));
+  let o = (await panel()).find(x => x.id === id);
+  assert.ok(o.bio.startsWith('I listen first'), 'visitors still see the approved text');
+  assert.equal(db.prepare('SELECT limit_m FROM staff WHERE id=?').get(id).limit_m, 2, 'limit is immediate');
+  const av = await as('omb', 'PUT', '/api/me/availability', { tpl: { 1: [[600, 760]] }, ovr: {} });
+  assert.equal(av.status, 200);
+  o = (await panel()).find(x => x.id === id); assert.ok(o.slots.every(s => new Date(s + 330 * 60000).getUTCDay() === 1), 'availability is immediate');
+  const rv = (await as('admin', 'GET', '/api/admin/ombuds')).body.ombuds.find(x => x.id === id);
+  assert.deepEqual(rv.review.changed.sort(), ['bio', 'skills']);
+  assert.equal((await as('admin', 'POST', '/api/admin/approve', { id })).status, 200);
+  assert.ok((await panel()).find(x => x.id === id).bio.startsWith('A new introduction'));
+});
+
+test('onboarding: pause hides a person from visitors; resume restores; coverage reports gaps', async () => {
+  const id = globalThis.__gopal;
+  await as('admin', 'POST', '/api/admin/pause', { id });
+  assert.ok(!(await panel()).some(o => o.id === id));
+  await as('admin', 'POST', '/api/admin/resume', { id });
+  assert.ok((await panel()).some(o => o.id === id));
+  const cov = (await as('admin', 'GET', '/api/admin/coverage')).body;
+  assert.ok(cov.live >= 13 && cov.langs.ta >= 1); assert.ok(Array.isArray(cov.gapRegions));
+});
+
+test('google sign-in is off until configured', async () => {
+  assert.equal((await call('GET', '/api/auth/config')).body.google, false);
+  assert.equal((await call('GET', '/api/auth/google/start')).status, 400);
+});

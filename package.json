@@ -1,14 +1,21 @@
 {
   "name": "iskcon-resolve-prototype",
-  "version": "1.0.0",
-  "description": "Interactive prototype of the ISKCON Resolve confidential booking service (fictional sample data, no backend).",
+  "version": "2.0.0",
+  "description": "ISKCON Resolve: confidential, anonymous ombuds booking service (Node + SQLite). Add ?demo to the address for the self-contained sandbox.",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
     "start": "node server.js",
     "test": "node tests/e2e.js",
-    "test:install": "npx playwright install chromium"
+    "test:api": "node --test tests/api.test.js",
+    "test:live": "node tests/live.e2e.js",
+    "test:install": "npx playwright install chromium",
+    "create-user": "node scripts/create-user.js"
   },
-  "engines": { "node": ">=18" },
-  "devDependencies": { "playwright": "^1.48.0" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  }
 }

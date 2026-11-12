@@ -1,0 +1,20 @@
+[Unit]
+Description=ISKCON Resolve (Node + SQLite)
+After=network.target
+
+[Service]
+User=resolve
+WorkingDirectory=/opt/iskcon-resolve
+Environment=PORT=8080 HOST=127.0.0.1 DB_PATH=/var/lib/iskcon-resolve/resolve.db NODE_NO_WARNINGS=1
+EnvironmentFile=-/etc/iskcon-resolve.env
+ExecStart=/opt/node22/bin/node server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/iskcon-resolve
+
+[Install]
+WantedBy=multi-user.target

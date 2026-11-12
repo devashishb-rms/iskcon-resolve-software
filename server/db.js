@@ -1,0 +1,119 @@
+'use strict';
+/* SQLite storage (Node's built-in node:sqlite, nothing to compile).
+   What is deliberately NOT here: a visitor's name, email, phone number, IP address, or why they booked.
+   A visitor exists as an anonymous-user number, a contact number, a region, a language and a time.
+   The ticket token is stored only as a SHA-256 hash. */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS staff(
+  id TEXT PRIMARY KEY, email TEXT UNIQUE, pass TEXT, role TEXT NOT NULL DEFAULT 'ombuds',
+  status TEXT NOT NULL DEFAULT 'live', sample INTEGER NOT NULL DEFAULT 0,
+  name TEXT, legal TEXT, g TEXT, reg TEXT, utc_off INTEGER NOT NULL DEFAULT 0, tz TEXT,
+  langs TEXT NOT NULL DEFAULT '[]', limit_m INTEGER NOT NULL DEFAULT 3, bio TEXT, col TEXT,
+  skills TEXT NOT NULL DEFAULT '[]', domains TEXT NOT NULL DEFAULT '[]', yrs TEXT, oyrs TEXT,
+  seva TEXT, temple TEXT, city TEXT, shown TEXT NOT NULL DEFAULT '{}',
+  exr TEXT NOT NULL DEFAULT '[]', ext TEXT NOT NULL DEFAULT '[]', speaks TEXT NOT NULL DEFAULT 'anyone',
+  tpl TEXT NOT NULL DEFAULT '{}', ovr TEXT NOT NULL DEFAULT '{}', skip TEXT NOT NULL DEFAULT '{}',
+  created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS anon_users(n INTEGER PRIMARY KEY AUTOINCREMENT, region TEXT, lang TEXT);
+CREATE TABLE IF NOT EXISTS contacts(
+  m INTEGER PRIMARY KEY AUTOINCREMENT, user_n INTEGER NOT NULL, ombuds_id TEXT NOT NULL,
+  slot INTEGER, week INTEGER NOT NULL, last INTEGER NOT NULL, token_hash TEXT UNIQUE,
+  state TEXT NOT NULL, case_no TEXT, cam_off INTEGER NOT NULL DEFAULT 0, trainee TEXT, joining TEXT,
+  connection TEXT, door TEXT, heard TEXT, meet_url TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_slot ON contacts(ombuds_id, slot) WHERE state='booked';
+CREATE INDEX IF NOT EXISTS ix_contacts_ombuds ON contacts(ombuds_id, state);
+CREATE TABLE IF NOT EXISTS counters(k TEXT PRIMARY KEY, v INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS survey(id INTEGER PRIMARY KEY AUTOINCREMENT, week INTEGER NOT NULL, a TEXT NOT NULL, comment TEXT);
+CREATE TABLE IF NOT EXISTS concerns(id INTEGER PRIMARY KEY AUTOINCREMENT, week INTEGER NOT NULL, cat TEXT NOT NULL, text TEXT);
+CREATE TABLE IF NOT EXISTS sessions(h TEXT PRIMARY KEY, staff_id TEXT NOT NULL, exp INTEGER NOT NULL);
+`;
+
+function open(file) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA synchronous=NORMAL;');
+  db.exec(SCHEMA);
+  migrate(db);
+  return db;
+}
+
+/* Columns added after the first release. Safe to run on every start. */
+const ADD = {
+  staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
+    ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER']]
+};
+function migrate(db) {
+  for (const [table, cols] of Object.entries(ADD)) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name));
+    cols.forEach(([n, t]) => { if (!have.has(n)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${n} ${t}`); });
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_staff_invite ON staff(invite_hash) WHERE invite_hash IS NOT NULL');
+}
+
+/* The reference lists (regions, languages, ...) live in public/js/data.js for the browser. Read them from there so the two never drift. */
+function loadReference() {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'data.js'), 'utf8');
+  return vm.runInNewContext(src + '\n;({REGIONS,LANGS,HEARD,OMBUDS,SKILLS,DOMAINS,SEVAS,YRS,OYRS,LVL,TZS,CATS,ISSUES,SURVEY})', {});
+}
+
+const J = v => JSON.stringify(v == null ? null : v);
+const insertStaff = `INSERT INTO staff(id,email,pass,role,status,sample,name,legal,g,reg,utc_off,tz,langs,limit_m,bio,col,skills,domains,yrs,oyrs,seva,temple,city,shown,exr,ext,speaks,tpl,ovr,skip,created)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+
+/* On first run only: the twelve sample ombuds from the prototype, so the site is usable before real people are onboarded.
+   They have no login and are flagged as samples; the admin pauses them as real ombuds join. */
+function seedSamples(db) {
+  if (db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0) return 0;
+  const { OMBUDS } = loadReference(), st = db.prepare(insertStaff);
+  db.exec('BEGIN');
+  OMBUDS.forEach(o => st.run(o.id, null, null, 'ombuds', 'live', 1, o.name, o.legal || null, o.g, o.reg, o.off, o.tz, J(o.langs), o.limit, o.bio, o.col,
+    J(o.skills || []), J(o.domains || []), o.yrs || null, o.oyrs || null, o.seva || null, o.temple || null, o.city || null, J(o.show || {}),
+    J(o.exR || []), J(o.exT || []), o.speaks || 'anyone', J(o.tpl || {}), '{}', '{}', Date.now()));
+  db.exec('COMMIT');
+  return OMBUDS.length;
+}
+
+/* ---------- passwords and tokens ---------- */
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  return 's1$' + salt.toString('base64') + '$' + crypto.scryptSync(pw, salt, 64).toString('base64');
+}
+function checkPassword(pw, stored) {
+  try {
+    const [v, s, h] = String(stored || '').split('$');
+    if (v !== 's1') return false;
+    const want = Buffer.from(h, 'base64'), got = crypto.scryptSync(pw, Buffer.from(s, 'base64'), 64);
+    return want.length === got.length && crypto.timingSafeEqual(want, got);
+  } catch (e) { return false; }
+}
+const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+/* ---------- row <-> object ---------- */
+const P = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };
+function toOmbuds(r) {
+  if (!r) return null;
+  return { id: r.id, email: r.email, role: r.role, status: r.status, sample: !!r.sample, name: r.name, legal: r.legal, g: r.g, reg: r.reg, off: r.utc_off, tz: r.tz,
+    langs: P(r.langs, []), limit: r.limit_m, bio: r.bio, col: r.col, skills: P(r.skills, []), domains: P(r.domains, []), yrs: r.yrs, oyrs: r.oyrs,
+    seva: r.seva, temple: r.temple, city: r.city, show: P(r.shown, {}), exR: P(r.exr, []), exT: P(r.ext, []), speaks: r.speaks,
+    tpl: P(r.tpl, {}), ovr: P(r.ovr, {}), skip: P(r.skip, {}),
+    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal };
+}
+/* What a visitor may see. Never the legal name, email or role. */
+function publicOmbuds(o) {
+  const p = { id: o.id, name: o.name, g: o.g, reg: o.reg, off: o.off, tz: o.tz, langs: o.langs, bio: o.bio, col: o.col, skills: o.skills, domains: o.domains,
+    yrs: o.yrs, oyrs: o.oyrs, show: o.show, exR: o.exR, exT: o.exT, speaks: o.speaks, sample: o.sample, expCats: o.expCats };
+  if (o.show.seva) p.seva = o.seva;
+  if (o.show.temple) p.temple = o.temple;
+  if (o.show.city) p.city = o.city;
+  return p;
+}
+
+const weekOf = t => { const x = new Date(t); x.setUTCHours(0, 0, 0, 0); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.getTime(); };
+
+module.exports = { open, loadReference, seedSamples, hashPassword, checkPassword, sha, toOmbuds, publicOmbuds, weekOf, J };

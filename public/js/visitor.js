@@ -3,14 +3,14 @@ const LOGO=`<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><
 function siteView(r){
   const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:pSurvey};
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
-  const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">Prototype note</b>Only the headline strings are translated here, and they have not been reviewed by a language owner. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
+  const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, and they have not been reviewed by a language owner. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
   return `<header class="site"><div class="wrap bar">
     <a class="brand" href="#home">${LOGO}<span>ISKCON <b>Resolve</b></span></a>
     <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}</nav>
     <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
   </div>${r!=='urgent'?`<div class="urgentstrip"><div class="wrap">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></div></div>`:''}</header>
   <main class="page"><div class="wrap">${note}${body}</div></main>
-  <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a><p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC. Prototype with fictional sample people and data.</p></div></footer>`;
+  <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a>${LIVE?'<a href="#signin">Ombuds sign in</a>':''}<p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
 }
 
 /* ---------- Home (spec 5.1) ---------- */
@@ -47,7 +47,7 @@ const initial=o=>[...o.name][0];
 function profileCard(o,choose){
   const free=freeWithin(o);
   return `<article class="profile"><div class="avatar" style="background:${o.col}" aria-hidden="true">${esc(initial(o))}</div><div>
-   <div class="row between"><h3>${esc(o.name)}</h3><span class="chip ${free?'':'warn'}">${free?`Usually free within ${free} days`:'No times in the next 5 weeks'}</span></div>
+   <div class="row between"><h3>${esc(o.name)}${LIVE&&o.sample?' <span class="chip">Sample</span>':''}</h3><span class="chip ${free?'':'warn'}">${free?`Usually free within ${free} days`:'No times in the next 5 weeks'}</span></div>
    <div class="row" style="gap:.35rem;margin-top:.35rem">${o.langs.map(l=>`<span class="chip brand">${LANGS[l]}</span>`).join('')}</div>
    <p class="bio">“${esc(o.bio)}”</p>
    <dl><dt>Based in</dt><dd>${esc((REG[o.reg]||{label:'—'}).label)}${o.show&&o.show.city&&o.city?', '+esc(o.city):''}</dd>
@@ -89,7 +89,7 @@ ACT.match=()=>{const f=S.flow,q=f.q;f.err={};if(!q.region)f.err.region='Please c
 function vPick(){const f=S.flow,list=f.list;
   return `<div class="stack-lg"><div class="stack"><h1>${f.door==='browse'?'The whole panel':'People who fit what you asked'}</h1>
   <div class="row"><span class="chip">${list.length} of ${OMBUDS.length} shown</span>${f.matchNet!==null&&f.door==='narrow'?`<span class="chip ok matchbadge">Matched on this device · ${f.matchNet} network requests</span>`:''}<span class="chip">Order rotates on every visit</span></div>
-  <p class="small muted">Fictional sample people. In the live service each has a photograph and writes their own biography, which is shown as written and never machine-translated. Exclusions about where someone will not take matters from hide the profile; exclusions about subjects are shown, not applied, because applying them would mean asking what your matter is about.</p></div>
+  <p class="small muted">${LIVE?(OMBUDS.some(o=>o.sample)?'Some profiles are sample entries while the panel is being onboarded. ':'')+'Each person writes their own biography, shown as written and never machine-translated. ':'Fictional sample people. In the live service each has a photograph and writes their own biography, which is shown as written and never machine-translated. '}Exclusions about where someone will not take matters from hide the profile; exclusions about subjects are shown, not applied, because applying them would mean asking what your matter is about.</p></div>
   ${list.length?`<div class="stack">${list.map(o=>profileCard(o,true)).join('')}</div>`:`<div class="callout warn"><b class="t">No one fits all three answers</b>Try a different language or region, or see the whole panel.<div class="row" style="margin-top:.7rem"><button class="btn" data-act="toDoor">Change my answers</button><button class="btn" data-act="showAll">See everyone</button></div></div>`}
   <div class="row"><button class="btn quiet" data-act="${f.door==='narrow'?'backToQ':'toDoor'}">${t('back')}</button></div></div>`}
 ACT.backToQ=()=>{S.flow.step='q';render()};
@@ -118,7 +118,7 @@ function vTime(){const f=S.flow,o=OM[f.ombudsId],all=slotsFor(o);
   const limit=Date.now()+f.weeks*7*DAY; const shown=all.filter(s=>s<limit);
   const days={};shown.forEach(s=>{(days[dayKey(s)]=days[dayKey(s)]||[]).push(s)});
   const first=o.name.split(' ')[0];
-  return `<div class="stack-lg"><div class="stack"><h1>Choose a time with ${esc(o.name)}</h1>
+  return `<div class="stack-lg"><div class="stack"><h1>${f.resched?'Choose a new time with ':'Choose a time with '}${esc(o.name)}</h1>
    <p>Each conversation is 60 minutes, at least 48 hours from now. Times are shown in your time (${esc(myTZ())}) with ${esc(first)}’s alongside (${esc(o.tz)}).</p></div>
    ${shown.length?Object.keys(days).map(k=>`<div class="slotday"><h4>${esc(fmtL(days[k][0],loc(),O_DAY))}</h4><div class="slots">${days[k].map(s=>`<button class="slot" data-act="slot" data-s="${s}"><b>${esc(fmtL(s,loc(),O_T))}</b> your time<small>${esc(fmtU(s,o.off,loc(),O_T))} for ${esc(first)}</small></button>`).join('')}</div></div>`).join(''):`<div class="callout warn">No times fall in this window.</div>`}
    <div class="row">${f.weeks<5?`<button class="btn" data-act="moreWeeks">Show later weeks</button>`:'<span class="muted small">Showing the full 5-week horizon.</span>'}<button class="btn quiet" data-act="noSlot">I can’t find a time that suits</button></div>
@@ -150,7 +150,7 @@ function vConfirm(){const f=S.flow,d=f.d,o=OM[f.ombudsId],e=f.err,first=o.name.s
    <p class="small muted" style="margin-top:.4rem">The reason for a “no” is never asked.</p></fieldset>
   <div class="field"><label for="d-heard">How did you hear about us? <span class="muted">(optional)</span></label><select id="d-heard" data-model="flow.d.heard"><option value="">Prefer not to say</option>${HEARD.map(h=>`<option ${d.heard===h?'selected':''}>${h}</option>`).join('')}</select></div>
   <p class="small muted">There is no box to type your situation into, on this page or any other.</p>
-  <div class="row"><button class="btn quiet" data-act="backTime">${t('back')}</button><button class="btn primary" data-act="book">Confirm this conversation</button></div></div>`}
+  ${e.book?`<div class="callout bad" role="alert">${esc(e.book)}</div>`:''}<div class="row"><button class="btn quiet" data-act="backTime" ${f.busy?'disabled':''}>${t('back')}</button><button class="btn primary" data-act="book" ${f.busy?'disabled aria-busy="true"':''}>${f.busy?'Booking…':'Confirm this conversation'}</button></div></div>`}
 ACT.backTime=()=>{S.flow.step='time';render()};
 ACT.book=()=>{const f=S.flow,d=f.d;f.err={};
   if(!d.trainee){f.err.trainee='Please choose one. Either answer is fine.';render();return}

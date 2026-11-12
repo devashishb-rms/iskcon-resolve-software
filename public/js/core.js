@@ -3,6 +3,7 @@ const $=(s,el=document)=>el.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(a,b)=>b?Math.round(100*a/b):0;
 let S=null, NET=0;
+let LIVE=false;   // true when served by the API (see live.js); false = the self-contained demo
 
 /* Anything this app sends over the network is counted. The prototype never sends anything. */
 (function(){
@@ -46,7 +47,7 @@ function init(){
   addB('o1',6,'inE','bn',false,'yes','one','none',12);
   addB('o2',4,'lac','es',false,'no','me','rather',20);
 }
-function cnt(k,n=1){S.counters[k]=(S.counters[k]||0)+n; if(S.inspector)paintInspector()}
+function cnt(k,n=1){if(LIVE){liveCount(k,n);return}S.counters[k]=(S.counters[k]||0)+n; if(S.inspector)paintInspector()}
 function stage(k){ if(!S.flow.reached[k]){S.flow.reached[k]=1;cnt(k)} }
 const t=k=>(T[S.lang]&&T[S.lang][k])||T.en[k]||k;
 const nowD=()=>Date.now()+S.staff.dayShift*DAY;
@@ -71,6 +72,7 @@ const simBusy=(o,id)=>o.sim?hash(id)%100<28:(o.fixed||[]).includes(id); // demo:
 const localDays=(o,n=38)=>{const base=new Date(Date.now()+o.off*60000),a=[];for(let d=0;d<n;d++)a.push(new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+d)));return a};
 const slotUtc=(o,day,m)=>day.getTime()+m*60000-o.off*60000;
 function slotsFor(o){
+  if(LIVE)return (o.slots||[]).filter(s=>s>=Date.now()+48*3600e3);   // the server owns availability in live mode
   const out=[],now=Date.now(),minT=now+48*3600e3,maxT=now+35*DAY;
   localDays(o).forEach(day=>{const key=dkey(day),skip=(o.skip&&o.skip[key])||[];
     startsOf(windowsFor(o,key,day.getUTCDay())).forEach(m=>{if(skip.includes(m))return;
