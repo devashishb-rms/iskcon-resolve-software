@@ -46,6 +46,11 @@ Add `?demo` to the address for the old self-contained sandbox.
 Spec is final · option C (ticket link primary + optional email) · skills matching = ranking only · scope = booking service and records only (Workspace setup out) · 13 locations as listed (spec says 14) · **SSH stays open, sample ombuds stay live (user's choice)** · surveys: build BOTH variants, switchable · no-JavaScript path: NOT required · mentor/trainee tiers: build as OPTIONAL, off by default · two-step sign-in: Google sign-in only, no TOTP.
 
 ## Waiting on the user
+**Missing from the spec (checked: not in the DOCX, not in the data-collection document in the project folder).** Both are probably in the companion "Forms and reports" document (spec 6.4):
+- The **five `ended_as` values** for the closing form (the spec says enum(5) but never lists them). Blocks the live closing form (item 6).
+- The **19 survey questions** (4 end-of-call + 15 three-week). Blocks item 5.
+- Also useful: the exact fields of the end-of-call report and each report section (item 7).
+
 1. Gmail app password, Google Cloud (Meet) and Google Cloud web client: follow `docs/SETUP-GOOGLE-AND-EMAIL.md`, then say "done" (never paste secrets into chat).
 2. The spec's 19 survey questions (end-of-call 4 + three-week 15) from the companion "Forms and reports" document.
 3. Permission to deploy when the next batch is ready (I always ask first).
