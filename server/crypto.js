@@ -14,7 +14,12 @@ function loadKey(dbPath) {
   }
   if (!dbPath || dbPath === ':memory:') return crypto.randomBytes(32);
   const f = path.join(path.dirname(path.resolve(dbPath)), 'resolve.key');
-  try { const k = Buffer.from(fs.readFileSync(f, 'utf8').trim(), 'base64'); if (k.length === 32) return k; } catch (e) { /* create below */ }
+  try {
+    const k = Buffer.from(fs.readFileSync(f, 'utf8').trim(), 'base64');
+    if (k.length === 32) return k;
+  } catch (e) {
+    /* create below */
+  }
   const k = crypto.randomBytes(32);
   fs.writeFileSync(f, k.toString('base64') + '\n', { mode: 0o600 });
   return k;
@@ -24,18 +29,22 @@ function makeBox(key) {
   return {
     seal(plain) {
       if (plain == null || plain === '') return null;
-      const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv);
+      const iv = crypto.randomBytes(12),
+        c = crypto.createCipheriv('aes-256-gcm', key, iv);
       const ct = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
       return Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64');
     },
     open(blob) {
       if (!blob) return '';
       try {
-        const b = Buffer.from(blob, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12));
+        const b = Buffer.from(blob, 'base64'),
+          d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12));
         d.setAuthTag(b.subarray(12, 28));
         return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
-      } catch (e) { return ''; }
-    }
+      } catch (e) {
+        return '';
+      }
+    },
   };
 }
 

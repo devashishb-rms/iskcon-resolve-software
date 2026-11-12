@@ -20,19 +20,45 @@ const PROFILES = [
   for (const p of PROFILES) {
     const runs = [];
     for (let i = 0; i < 3; i++) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: 'Mozilla/5.0 (Linux; Android 9; Mobile) AppleWebKit/537.36 Chrome/110 Mobile Safari/537.36' });
-      const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
-      await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: p.rtt, downloadThroughput: p.down, uploadThroughput: p.up });
+      const ctx = await browser.newContext({
+        viewport: { width: 390, height: 800 },
+        userAgent: 'Mozilla/5.0 (Linux; Android 9; Mobile) AppleWebKit/537.36 Chrome/110 Mobile Safari/537.36',
+      });
+      const page = await ctx.newPage(),
+        cdp = await ctx.newCDPSession(page);
+      await cdp.send('Network.enable');
+      await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+      await cdp.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: p.rtt,
+        downloadThroughput: p.down,
+        uploadThroughput: p.up,
+      });
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: p.cpu });
-      let bytes = 0, reqs = 0; cdp.on('Network.loadingFinished', e => { bytes += e.encodedDataLength; reqs++; });
-      const t0 = Date.now(); await page.goto(base + '#home', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('h1'); const shown = Date.now() - t0;
-      await page.waitForLoadState('load'); const loaded = Date.now() - t0;
-      runs.push({ shown, loaded, bytes, reqs }); await ctx.close();
+      let bytes = 0,
+        reqs = 0;
+      cdp.on('Network.loadingFinished', e => {
+        bytes += e.encodedDataLength;
+        reqs++;
+      });
+      const t0 = Date.now();
+      await page.goto(base + '#home', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('h1');
+      const shown = Date.now() - t0;
+      await page.waitForLoadState('load');
+      const loaded = Date.now() - t0;
+      runs.push({ shown, loaded, bytes, reqs });
+      await ctx.close();
     }
     const med = k => runs.map(r => r[k]).sort((a, b) => a - b)[1];
     const tls = Math.round(2 * p.rtt);
-    console.log(`${p.name}\n   first content ${med('shown')} ms (≈ ${med('shown') + tls} ms with HTTPS handshake) · fully loaded ${med('loaded')} ms · ${(med('bytes') / 1024).toFixed(0)} KB over the wire in ${med('reqs')} requests`);
+    console.log(
+      `${p.name}\n   first content ${med('shown')} ms (≈ ${med('shown') + tls} ms with HTTPS handshake) · fully loaded ${med('loaded')} ms · ${(med('bytes') / 1024).toFixed(0)} KB over the wire in ${med('reqs')} requests`
+    );
   }
-  await browser.close(); server.close();
-})().catch(e => { console.error(e); process.exit(2); });
+  await browser.close();
+  server.close();
+})().catch(e => {
+  console.error(e);
+  process.exit(2);
+});

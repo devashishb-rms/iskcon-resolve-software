@@ -1,0 +1,8 @@
+node_modules/
+package-lock.json
+public/js/i18n.js
+locales/
+docs/
+data/
+test-results/
+*.md

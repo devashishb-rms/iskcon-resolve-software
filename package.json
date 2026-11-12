@@ -17,13 +17,20 @@
     "test:scripts": "node --test tests/scripts.test.js",
     "check-forms": "node scripts/check-forms.js",
     "i18n": "node scripts/i18n.js",
-    "test:locales": "node --test tests/locales.test.js"
+    "test:locales": "node --test tests/locales.test.js",
+    "format": "prettier --write server.js \"server/**/*.js\" \"scripts/*.js\" \"public/js/*.js\" \"public/css/*.css\" \"tests/*.js\"",
+    "format:check": "prettier --check server.js \"server/**/*.js\" \"scripts/*.js\" \"public/js/*.js\" \"public/css/*.css\" \"tests/*.js\"",
+    "lint": "eslint ."
   },
   "engines": {
     "node": ">=22.13"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "axe-core": "^4.14.0",
-    "playwright": "^1.48.0"
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "playwright": "^1.48.0",
+    "prettier": "^3.10.1"
   }
 }

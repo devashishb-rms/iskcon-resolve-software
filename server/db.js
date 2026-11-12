@@ -59,26 +59,49 @@ function open(file) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA synchronous=NORMAL;');
   db.exec(SCHEMA);
   migrate(db);
-  db.exec(require('./reports').ANNUAL_VIEW);   // the only thing the annual report may read: no ombuds, no exact dates, six regions
+  db.exec(require('./reports').ANNUAL_VIEW); // the only thing the annual report may read: no ombuds, no exact dates, six regions
   return db;
 }
 
 /* Columns added after the first release. Safe to run on every start. */
 const ADD = {
-  staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
-    ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER'],
-    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER'], ['mentor_id', 'TEXT'], ['is_mentor', 'INTEGER NOT NULL DEFAULT 0']],
+  staff: [
+    ['lvl', "TEXT NOT NULL DEFAULT '{}'"],
+    ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"],
+    ['pending', 'TEXT'],
+    ['sent_back', 'TEXT'],
+    ['invited_name', 'TEXT'],
+    ['invite_hash', 'TEXT'],
+    ['invite_exp', 'INTEGER'],
+    ['draft', 'TEXT'],
+    ['google_sub', 'TEXT'],
+    ['submitted', 'INTEGER'],
+    ['acks_at', 'INTEGER'],
+    ['excl_declared', 'INTEGER'],
+    ['mentor_id', 'TEXT'],
+    ['is_mentor', 'INTEGER NOT NULL DEFAULT 0'],
+  ],
   survey: [['kind', "TEXT NOT NULL DEFAULT 'ten'"]],
-  contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']]   // 1 once the ombuds has filed the end-of-conversation report
+  contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']], // 1 once the ombuds has filed the end-of-conversation report
 };
 function migrate(db) {
   for (const [table, cols] of Object.entries(ADD)) {
-    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name));
-    cols.forEach(([n, t]) => { if (!have.has(n)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${n} ${t}`); });
+    const have = new Set(
+      db
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map(c => c.name)
+    );
+    cols.forEach(([n, t]) => {
+      if (!have.has(n)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${n} ${t}`);
+    });
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_staff_invite ON staff(invite_hash) WHERE invite_hash IS NOT NULL');
   const v = db.prepare('PRAGMA user_version').get().user_version;
-  if (v < 2) { taxonomyMigrate(db); db.exec('PRAGMA user_version=2'); }   // runs once per database
+  if (v < 2) {
+    taxonomyMigrate(db);
+    db.exec('PRAGMA user_version=2');
+  } // runs once per database
 }
 
 /* Version 2: the final specification's locations and issue categories (spec 3.2, 3.3).
@@ -86,35 +109,75 @@ function migrate(db) {
    and means both Middle East and Australasia inside someone's "will not take matters from" list. lac, eu, af and the India regions keep their ids.
    Issue categories were numbered 0..8: child protection (6) is gone, so 7 becomes 6 and 8 becomes 7; the new "Other" is 8. */
 const REGION_MAP = { usc: 'na', ru: 'rca', cn: 'asia', sea: 'asia', fe: 'asia' };
-const mapRegion = (r, id) => r === 'oth' ? ({ o5: 'aus', o11: 'me' }[id] || '') : (REGION_MAP[r] || r || '');
-const mapExclusions = list => [...new Set((Array.isArray(list) ? list : []).flatMap(r => r === 'oth' ? ['me', 'aus'] : [REGION_MAP[r] || r]))];
-const mapCats = list => [...new Set((Array.isArray(list) ? list : []).filter(i => i !== 6).map(i => i > 6 ? i - 1 : i))];
-function remapForm(f, id) { if (f && typeof f === 'object') { f.reg = mapRegion(f.reg, id); f.exR = mapExclusions(f.exR); f.expCats = mapCats(f.expCats); } return f; }
+const mapRegion = (r, id) => (r === 'oth' ? { o5: 'aus', o11: 'me' }[id] || '' : REGION_MAP[r] || r || '');
+const mapExclusions = list => [
+  ...new Set((Array.isArray(list) ? list : []).flatMap(r => (r === 'oth' ? ['me', 'aus'] : [REGION_MAP[r] || r]))),
+];
+const mapCats = list => [
+  ...new Set((Array.isArray(list) ? list : []).filter(i => i !== 6).map(i => (i > 6 ? i - 1 : i))),
+];
+function remapForm(f, id) {
+  if (f && typeof f === 'object') {
+    f.reg = mapRegion(f.reg, id);
+    f.exR = mapExclusions(f.exR);
+    f.expCats = mapCats(f.expCats);
+  }
+  return f;
+}
 function taxonomyMigrate(db) {
-  const jp = x => { try { return JSON.parse(x); } catch (e) { return null; } };
+  const jp = x => {
+    try {
+      return JSON.parse(x);
+    } catch (e) {
+      return null;
+    }
+  };
   db.exec('BEGIN');
   try {
     const up = db.prepare('UPDATE staff SET reg=?, exr=?, exp_cats=?, pending=?, draft=? WHERE id=?');
-    db.prepare('SELECT id, reg, exr, exp_cats, pending, draft FROM staff').all().forEach(r => {
-      const pend = jp(r.pending), draft = jp(r.draft);
-      if (pend) remapForm(pend, r.id);
-      if (draft && draft.form) remapForm(draft.form, r.id);
-      up.run(mapRegion(r.reg, r.id), J(mapExclusions(jp(r.exr))), J(mapCats(jp(r.exp_cats))), pend ? J(pend) : null, draft ? J(draft) : null, r.id);
-    });
+    db.prepare('SELECT id, reg, exr, exp_cats, pending, draft FROM staff')
+      .all()
+      .forEach(r => {
+        const pend = jp(r.pending),
+          draft = jp(r.draft);
+        if (pend) remapForm(pend, r.id);
+        if (draft && draft.form) remapForm(draft.form, r.id);
+        up.run(
+          mapRegion(r.reg, r.id),
+          J(mapExclusions(jp(r.exr))),
+          J(mapCats(jp(r.exp_cats))),
+          pend ? J(pend) : null,
+          draft ? J(draft) : null,
+          r.id
+        );
+      });
     const ua = db.prepare('UPDATE anon_users SET region=? WHERE n=?');
-    db.prepare('SELECT n, region FROM anon_users').all().forEach(r => { const m = mapRegion(r.region, ''); if (m !== r.region) ua.run(m, r.n); });
-    db.exec("DELETE FROM counters WHERE k LIKE 'q_reg_%' OR k LIKE 'q_cat_%'");   // their meaning changed with the new lists
+    db.prepare('SELECT n, region FROM anon_users')
+      .all()
+      .forEach(r => {
+        const m = mapRegion(r.region, '');
+        if (m !== r.region) ua.run(m, r.n);
+      });
+    db.exec("DELETE FROM counters WHERE k LIKE 'q_reg_%' OR k LIKE 'q_cat_%'"); // their meaning changed with the new lists
     // the sample ombuds follow the reference data exactly (real, converted accounts have sample=0 and are left alone)
-    const { OMBUDS } = loadReference(), us = db.prepare('UPDATE staff SET reg=?, exr=?, exp_cats=? WHERE id=? AND sample=1');
+    const { OMBUDS } = loadReference(),
+      us = db.prepare('UPDATE staff SET reg=?, exr=?, exp_cats=? WHERE id=? AND sample=1');
     OMBUDS.forEach(o => us.run(o.reg, J(o.exR || []), J(o.expCats || []), o.id));
     db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }
 
 /* The reference lists (regions, languages, ...) live in public/js/data.js for the browser. Read them from there so the two never drift. */
 function loadReference() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'data.js'), 'utf8');
-  return vm.runInNewContext(src + '\n;({REGIONS,LANGS,HEARD,OMBUDS,SKILLS,DOMAINS,SEVAS,YRS,OYRS,LVL,TZS,CATS,ISSUES,SURVEY,CONV,ENDED_AS,SERVICES,IMPACTS,VISITOR_CATS})', {});
+  return vm.runInNewContext(
+    src +
+      '\n;({REGIONS,LANGS,HEARD,OMBUDS,SKILLS,DOMAINS,SEVAS,YRS,OYRS,LVL,TZS,CATS,ISSUES,SURVEY,CONV,ENDED_AS,SERVICES,IMPACTS,VISITOR_CATS})',
+    {}
+  );
 }
 
 const J = v => JSON.stringify(v == null ? null : v);
@@ -124,19 +187,58 @@ const insertStaff = `INSERT INTO staff(id,email,pass,role,status,sample,name,leg
 /* On first run only: the twelve sample ombuds from the prototype, so the site is usable before real people are onboarded.
    They have no login and are flagged as samples; the admin pauses them as real ombuds join. */
 function seedSamples(db) {
-  if (db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0) { backfillSamples(db); return 0; }
-  const { OMBUDS } = loadReference(), st = db.prepare(insertStaff);
+  if (db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0) {
+    backfillSamples(db);
+    return 0;
+  }
+  const { OMBUDS } = loadReference(),
+    st = db.prepare(insertStaff);
   db.exec('BEGIN');
-  OMBUDS.forEach(o => st.run(o.id, null, null, 'ombuds', 'live', 1, o.name, o.legal || null, o.g, o.reg, o.off, o.tz, J(o.langs), o.limit, o.bio, o.col,
-    J(o.skills || []), J(o.domains || []), o.yrs || null, o.oyrs || null, o.seva || null, o.temple || null, o.city || null, J(o.show || {}),
-    J(o.exR || []), J(o.exT || []), o.speaks || 'anyone', J(o.tpl || {}), '{}', '{}', Date.now(), J(o.lvl || {}), J(o.expCats || [])));
+  OMBUDS.forEach(o =>
+    st.run(
+      o.id,
+      null,
+      null,
+      'ombuds',
+      'live',
+      1,
+      o.name,
+      o.legal || null,
+      o.g,
+      o.reg,
+      o.off,
+      o.tz,
+      J(o.langs),
+      o.limit,
+      o.bio,
+      o.col,
+      J(o.skills || []),
+      J(o.domains || []),
+      o.yrs || null,
+      o.oyrs || null,
+      o.seva || null,
+      o.temple || null,
+      o.city || null,
+      J(o.show || {}),
+      J(o.exR || []),
+      J(o.exT || []),
+      o.speaks || 'anyone',
+      J(o.tpl || {}),
+      '{}',
+      '{}',
+      Date.now(),
+      J(o.lvl || {}),
+      J(o.expCats || [])
+    )
+  );
   db.exec('COMMIT');
   return OMBUDS.length;
 }
 
 /* Sample ombuds seeded before experience areas existed: fill them in once. */
 function backfillSamples(db) {
-  const { OMBUDS } = loadReference(), up = db.prepare("UPDATE staff SET exp_cats=?, lvl=? WHERE id=? AND sample=1 AND exp_cats='[]'");
+  const { OMBUDS } = loadReference(),
+    up = db.prepare("UPDATE staff SET exp_cats=?, lvl=? WHERE id=? AND sample=1 AND exp_cats='[]'");
   OMBUDS.forEach(o => up.run(J(o.expCats || []), J(o.lvl || {}), o.id));
 }
 
@@ -149,32 +251,114 @@ function checkPassword(pw, stored) {
   try {
     const [v, s, h] = String(stored || '').split('$');
     if (v !== 's1') return false;
-    const want = Buffer.from(h, 'base64'), got = crypto.scryptSync(pw, Buffer.from(s, 'base64'), 64);
+    const want = Buffer.from(h, 'base64'),
+      got = crypto.scryptSync(pw, Buffer.from(s, 'base64'), 64);
     return want.length === got.length && crypto.timingSafeEqual(want, got);
-  } catch (e) { return false; }
+  } catch (e) {
+    return false;
+  }
 }
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 /* ---------- row <-> object ---------- */
-const P = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };
+const P = (s, d) => {
+  try {
+    return JSON.parse(s);
+  } catch (e) {
+    return d;
+  }
+};
 function toOmbuds(r) {
   if (!r) return null;
-  return { id: r.id, email: r.email, role: r.role, status: r.status, sample: !!r.sample, name: r.name, legal: r.legal, g: r.g, reg: r.reg, off: r.utc_off, tz: r.tz,
-    langs: P(r.langs, []), limit: r.limit_m, bio: r.bio, col: r.col, skills: P(r.skills, []), domains: P(r.domains, []), yrs: r.yrs, oyrs: r.oyrs,
-    seva: r.seva, temple: r.temple, city: r.city, show: P(r.shown, {}), exR: P(r.exr, []), exT: P(r.ext, []), speaks: r.speaks,
-    tpl: P(r.tpl, {}), ovr: P(r.ovr, {}), skip: P(r.skip, {}),
-    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal, acksAt: r.acks_at, exclDeclared: r.excl_declared, mentorId: r.mentor_id, isMentor: !!r.is_mentor };
+  return {
+    id: r.id,
+    email: r.email,
+    role: r.role,
+    status: r.status,
+    sample: !!r.sample,
+    name: r.name,
+    legal: r.legal,
+    g: r.g,
+    reg: r.reg,
+    off: r.utc_off,
+    tz: r.tz,
+    langs: P(r.langs, []),
+    limit: r.limit_m,
+    bio: r.bio,
+    col: r.col,
+    skills: P(r.skills, []),
+    domains: P(r.domains, []),
+    yrs: r.yrs,
+    oyrs: r.oyrs,
+    seva: r.seva,
+    temple: r.temple,
+    city: r.city,
+    show: P(r.shown, {}),
+    exR: P(r.exr, []),
+    exT: P(r.ext, []),
+    speaks: r.speaks,
+    tpl: P(r.tpl, {}),
+    ovr: P(r.ovr, {}),
+    skip: P(r.skip, {}),
+    lvl: P(r.lvl, {}),
+    expCats: P(r.exp_cats, []),
+    pending: P(r.pending, null),
+    sentBack: r.sent_back,
+    invitedName: r.invited_name,
+    submitted: r.submitted,
+    legalName: r.legal,
+    acksAt: r.acks_at,
+    exclDeclared: r.excl_declared,
+    mentorId: r.mentor_id,
+    isMentor: !!r.is_mentor,
+  };
 }
 /* What a visitor may see. Never the legal name, email or role. */
 function publicOmbuds(o) {
-  const p = { id: o.id, name: o.name, g: o.g, reg: o.reg, off: o.off, tz: o.tz, langs: o.langs, bio: o.bio, col: o.col, skills: o.skills, domains: o.domains,
-    yrs: o.yrs, oyrs: o.oyrs, show: o.show, exR: o.exR, exT: o.exT, speaks: o.speaks, sample: o.sample, expCats: o.expCats };
+  const p = {
+    id: o.id,
+    name: o.name,
+    g: o.g,
+    reg: o.reg,
+    off: o.off,
+    tz: o.tz,
+    langs: o.langs,
+    bio: o.bio,
+    col: o.col,
+    skills: o.skills,
+    domains: o.domains,
+    yrs: o.yrs,
+    oyrs: o.oyrs,
+    show: o.show,
+    exR: o.exR,
+    exT: o.exT,
+    speaks: o.speaks,
+    sample: o.sample,
+    expCats: o.expCats,
+  };
   if (o.show.seva) p.seva = o.seva;
   if (o.show.temple) p.temple = o.temple;
   if (o.show.city) p.city = o.city;
   return p;
 }
 
-const weekOf = t => { const x = new Date(t); x.setUTCHours(0, 0, 0, 0); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.getTime(); };
+const weekOf = t => {
+  const x = new Date(t);
+  x.setUTCHours(0, 0, 0, 0);
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+  return x.getTime();
+};
 
-module.exports = { open, migrate, loadReference, seedSamples, hashPassword, checkPassword, sha, toOmbuds, publicOmbuds, weekOf, J };
+module.exports = {
+  open,
+  migrate,
+  loadReference,
+  seedSamples,
+  hashPassword,
+  checkPassword,
+  sha,
+  toOmbuds,
+  publicOmbuds,
+  weekOf,
+  J,
+};

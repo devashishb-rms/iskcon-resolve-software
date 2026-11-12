@@ -9,14 +9,21 @@ const crypto = require('crypto');
 
 let cached = null; // { token, exp }
 
-const configured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REFRESH_TOKEN);
+const configured = () =>
+  !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REFRESH_TOKEN);
 
 async function accessToken() {
   if (cached && cached.exp > Date.now() + 60e3) return cached.token;
   const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, refresh_token: process.env.GOOGLE_REFRESH_TOKEN, grant_type: 'refresh_token' }),
-    signal: AbortSignal.timeout(8000)
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
+      grant_type: 'refresh_token',
+    }),
+    signal: AbortSignal.timeout(8000),
   });
   const j = await r.json();
   if (!r.ok || !j.access_token) throw new Error('Google token refresh failed: ' + (j.error || r.status));
@@ -24,15 +31,20 @@ async function accessToken() {
   return cached.token;
 }
 
-const jitsi = () => ({ url: 'https://meet.jit.si/ISKCONResolve-' + crypto.randomBytes(10).toString('hex'), provider: 'jitsi' });
+const jitsi = () => ({
+  url: 'https://meet.jit.si/ISKCONResolve-' + crypto.randomBytes(10).toString('hex'),
+  provider: 'jitsi',
+});
 
 async function createMeeting() {
   if (!configured()) return jitsi();
   try {
     const tok = await accessToken();
     const r = await fetch('https://meet.googleapis.com/v2/spaces', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ config: { accessType: 'OPEN' } }), signal: AbortSignal.timeout(8000)
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: { accessType: 'OPEN' } }),
+      signal: AbortSignal.timeout(8000),
     });
     const j = await r.json();
     if (!r.ok || !j.meetingUri) throw new Error('Meet API: ' + ((j.error && j.error.message) || r.status));
