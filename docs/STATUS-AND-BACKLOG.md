@@ -21,7 +21,9 @@
 
 **No-JavaScript decision (user, 12 Nov):** NOT a launch requirement. The no-JS booking path is dropped; acceptance test 4 is waived; keep the "needs JavaScript" message and do the 3G performance pass. Estimate reduced by about 5 to 7 days.
 
-**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
+**Mentor/trainee decision (user, 12 Nov):** build both tiers as an OPTIONAL feature, off by default; the sponsor decides later. Plan: a small `settings` table (key/value) and an "Options" tab in the Project Manager's admin panel with two switches: `survey_variant` (ten | spec) and `mentor_tiers` (off | on). With `mentor_tiers` off the system behaves exactly as today (roles: ombuds, pm, director). With it on: trainee and mentor roles, mentor assignment at onboarding, mentee counts / wellbeing flags / third-conversation flag visible to the mentor only, trainee bookings hidden.
+
+**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
 
 ---
 

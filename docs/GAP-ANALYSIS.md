@@ -131,7 +131,7 @@ Units are **working days for one experienced developer** (my own pace is faster 
 | 4 | Accessibility: automated scan in build, keyboard pass, screen-reader test, 200% zoom fixes | 3 to 5 | A person with a screen reader for the final pass |
 | 5 | Live records: cases and conversations, closing form, mentor prompt, risk rule, wellbeing flag, "same visitor" linking | 8 to 11 | Taxonomy update (#9) |
 | 6 | Live reports: capacity dashboard, funnel review, annual report with query-level suppression, safe report views, "cannot say" list | 7 to 10 | #5 |
-| 7 | Roles: mentor and trainee tiers, mentee views, access matrix screen, quarterly access-review checklist, offboarding flow | 5 to 7 | |
+| 7 | Roles: mentor and trainee tiers **built but optional** (off until the sponsor switches them on), mentee views, access matrix screen, quarterly access-review checklist, offboarding flow. Includes the shared "options" settings table and the Project Manager's Options tab that also holds the survey switch | 6 to 8 | |
 | 8 | Onboarding additions: photograph upload, acknowledgements, mentor assignment, two-step sign-in, annual exclusion declaration | 4 to 6 | Decision: 2FA via Google only, or TOTP |
 | 9 | Taxonomy updates: 14 locations and 6 reporting regions, 9 categories with "Other", Child Protection resolution, data mapping | 1 to 2 | Confirm the three spec questions (duplicates, child protection, criminal activity) |
 | 10 | Surveys per spec (end-of-call 4 fields, three-week 15 fields) | 2 to 3 | Decision 2; the exact 19 questions |
@@ -140,7 +140,7 @@ Units are **working days for one experienced developer** (my own pace is faster 
 | 13 | Google Meet links and Google sign-in set up and tested end to end | 2 | Your Google Cloud steps |
 | 14 | Hardening and operations: restore-tested backups, monitoring, a real domain, log hygiene, rate-limit review, penetration-style review | 3 to 5 | |
 | 15 | Handover: README, codebase handover guide, process notes, credential checklist, the remaining acceptance tests | 3 to 4 | |
-| | **Total** | **~56 to 84 days** | about 11 to 17 weeks for one developer; fewer calendar weeks if two people split #2/#3 from #5 to #8 |
+| | **Total** | **~57 to 85 days** | about 11 to 17 weeks for one developer; fewer calendar weeks if two people split #2/#3 from #5 to #8 |
 
 **What I can realistically do per working session:** one to two workstreams of this table. So roughly **8 to 12 sessions**, with the human-dependent items (translations, SES, Google steps, screen-reader test, sponsor copy) running in parallel on your side.
 
@@ -159,5 +159,5 @@ Units are **working days for one experienced developer** (my own pace is faster 
 2. ~~Surveys~~ **Decided:** build both and make it a switch for the sponsor (see STATUS-AND-BACKLOG.md). Still needed: the spec's 19 questions.
 3. **Taxonomy:** adopt the spec's 14 locations and 9 categories? Confirm the three points in spec 3.2.
 4. ~~No-JavaScript~~ **Decided: not a launch requirement.** Acceptance test 4 (complete a booking with JavaScript off) is therefore waived by the user; the page shows a clear message instead.
-5. **Mentor and trainee tiers:** needed at launch, or later?
+5. ~~Mentor and trainee tiers~~ **Decided:** build them as an optional feature, switched off by default; the sponsor decides when to turn them on.
 6. **Two-step sign-in:** Google sign-in only (their Google 2-step applies), or build TOTP for password users too?
