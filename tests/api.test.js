@@ -4,10 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('../server.js');
 const D = require('../server/db');
+/* Tests must not depend on the content the organisation puts in server/forms.json: they use an empty one (no spec surveys, no ended_as) unless a test supplies its own. */
+const EMPTY_FORMS = (() => { const f = require('path').join(require('os').tmpdir(), 'resolve-empty-forms-' + process.pid + '.json'); require('fs').writeFileSync(f, JSON.stringify({ endofcall: [], threeweek: [], ended_as: [] })); return f; })();
 
 let server, base, db;
 test.before(async () => {
-  server = createServer({ dbPath: ':memory:', quiet: true });
+  server = createServer({ dbPath: ':memory:', quiet: true, formsFile: EMPTY_FORMS });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + server.address().port; db = server.db;
   db.prepare('UPDATE staff SET email=?, pass=? WHERE id=?').run('o1@example.org', D.hashPassword('correct horse battery'), 'o1');

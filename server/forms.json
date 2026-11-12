@@ -1,6 +1,243 @@
 {
   "_readme": "Content the build specification names but does not list. Fill these in and restart the service: no code change. endofcall = the short survey after the call (the spec says 4 questions). threeweek = the survey three weeks later (15 questions, plus an optional comment that is added automatically). ended_as = the five ways a matter ended, for the closing form. A survey question looks like {\"k\":\"e1\",\"t\":\"The question text\",\"o\":[\"Choice one\",\"Choice two\"]}; each k must be unique within its survey and start with a letter. ended_as entries look like {\"v\":\"short-id\",\"l\":\"What the ombuds sees\"}. Until a list is filled in, the matching option in Admin > Options (spec surveys) or the closing-form question stays unavailable. Run: npm run check-forms",
-  "endofcall": [],
-  "threeweek": [],
+  "endofcall": [
+    {
+      "k": "e1",
+      "t": "How did the video call work for you?",
+      "o": [
+        "No problems",
+        "Small problems, but we managed",
+        "It did not work well"
+      ],
+      "source": "Spec 3.5, capacity dashboard: \"call quality\"",
+      "why": "Tells the Director whether the video link is a problem, without asking the ombuds to report on themselves."
+    },
+    {
+      "k": "e2",
+      "t": "I felt comfortable talking, and I was treated with respect.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "Spec 3.5, capacity dashboard: \"immediate feedback\"; wording from the Ombuds Services Survey (question 3)",
+      "why": "The one thing to know straight after the call."
+    },
+    {
+      "k": "e3",
+      "t": "At the start, your ombuds explained how the conversation works and what they can and cannot do.",
+      "o": [
+        "Yes",
+        "Partly",
+        "No"
+      ],
+      "source": "Spec 3.1, conversations table: terms_stated_early (the ombuds' own answer to the same thing)",
+      "why": "Lets the organisation compare the ombuds' report with the visitor's experience, with no names attached."
+    },
+    {
+      "k": "e4",
+      "t": "How did you book?",
+      "o": [
+        "With my own name and email",
+        "With a name or an email address I made up for this",
+        "Without giving a name or an email address",
+        "I would rather not say"
+      ],
+      "source": "Spec 3.5, capacity dashboard: \"anonymity uptake\"; spec 4.4",
+      "why": "Measures how many people use the anonymity options without storing anyone's name."
+    }
+  ],
+  "threeweek": [
+    {
+      "k": "t1",
+      "t": "I received an appointment with the Ombuds in a timely manner",
+      "o": [
+        "Yes",
+        "No"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 1, unchanged",
+      "why": "Timeliness of the first appointment."
+    },
+    {
+      "k": "t2",
+      "t": "I trust the Ombuds to maintain confidentiality.",
+      "o": [
+        "Yes",
+        "No"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 2, unchanged",
+      "why": "\"Confidentiality confidence\" for the annual report (spec 3.5)."
+    },
+    {
+      "k": "t3",
+      "t": "I felt comfortable discussing my issue with the Ombuds and was treated with respect.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 3, unchanged",
+      "why": "Respect and comfort."
+    },
+    {
+      "k": "t4",
+      "t": "The Ombuds carefully listened to and understood my concerns.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 4, unchanged",
+      "why": "Being heard."
+    },
+    {
+      "k": "t5",
+      "t": "I would come back to the Ombuds and/or refer others for assistance.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 5, unchanged",
+      "why": "Trust, and whether people would refer others."
+    },
+    {
+      "k": "t6",
+      "t": "Because of my interactions with the Ombuds, I developed skills and/or learned approaches that might help me resolve future concerns.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 6, unchanged",
+      "why": "Learning for the future."
+    },
+    {
+      "k": "t7",
+      "t": "I was better able to manage my concern following the discussion with the Ombuds.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 7, unchanged",
+      "why": "Effect on the person's own ability to cope (not whether anything was \"resolved\", which the report can never say)."
+    },
+    {
+      "k": "t8",
+      "t": "The Ombuds helped me clearly identify and evaluate options to address my concerns.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 8, unchanged",
+      "why": "Whether the conversation made options clearer."
+    },
+    {
+      "k": "t9",
+      "t": "If you had not used the Ombuds Program for your concern, what other action would you have taken?",
+      "o": [
+        "Not have done anything / continue to struggle",
+        "Dealt with it on my own",
+        "Filed a complaint or formal grievance",
+        "Change position within our organization",
+        "Find another job",
+        "Other"
+      ],
+      "source": "The Ombuds Services Survey (the Google Form this project's first versions were built from), question 9, unchanged",
+      "why": "What would have happened without the service."
+    },
+    {
+      "k": "t10",
+      "t": "Since the conversation, I have taken a next step, or decided on one.",
+      "o": [
+        "Yes, I have taken a step",
+        "I have decided on one but have not taken it yet",
+        "I am still thinking",
+        "No"
+      ],
+      "source": "Spec 3.5, annual report: \"outcomes from the anonymous survey\"; spec 5.2 (\"most people leave with a clearer sense of their options and take a few weeks to think\")",
+      "why": "Asks about the visitor's next step, never whether the matter was resolved."
+    },
+    {
+      "k": "t11",
+      "t": "Which of these is closest to the route you are taking or considering?",
+      "o": [
+        "Time to think",
+        "Raising it myself",
+        "Mediation",
+        "Arbitration",
+        "Something outside ISKCON",
+        "Pastoral support",
+        "None of these yet"
+      ],
+      "source": "Spec 3.1, conversations table: pointed_toward (same six routes)",
+      "why": "Compares where the conversation pointed with where people actually go, in aggregate."
+    },
+    {
+      "k": "t12",
+      "t": "It was easy to find and book a conversation.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "Spec 3.5, funnel review",
+      "why": "Complements the funnel counters with the visitor's own view."
+    },
+    {
+      "k": "t13",
+      "t": "The way I was helped to choose my ombuds worked well for me.",
+      "o": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "source": "Spec 1.9 (\"the two-doors decision\") and 5.3",
+      "why": "Feeds the six-month decision on whether the guided questions earn their place."
+    },
+    {
+      "k": "t14",
+      "t": "Did you know your ombuds, or have any connection with them?",
+      "o": [
+        "No connection",
+        "Some connection",
+        "I would rather not say"
+      ],
+      "source": "Spec 4.7: the visitor's connection check is the third layer of conflict-of-interest protection",
+      "why": "Shows how well the connection check at booking works."
+    },
+    {
+      "k": "t15",
+      "t": "Have you recommended this service to anyone since?",
+      "o": [
+        "Yes, to one person",
+        "Yes, to more than one person",
+        "Not yet, but I would",
+        "No"
+      ],
+      "source": "Spec 3.5, annual report: \"trust measured by spread: how many different people referred\"",
+      "why": "Counts referrals without asking anything that could identify a community."
+    }
+  ],
   "ended_as": []
 }

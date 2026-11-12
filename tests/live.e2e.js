@@ -6,6 +6,8 @@ const assert = require('assert');
 const { chromium } = require('playwright');
 const { createServer } = require('../server.js');
 const D = require('../server/db');
+/* Tests must not depend on the content the organisation puts in server/forms.json: they use an empty one (no spec surveys, no ended_as) unless a test supplies its own. */
+const EMPTY_FORMS = (() => { const f = require('path').join(require('os').tmpdir(), 'resolve-empty-forms-' + process.pid + '.json'); require('fs').writeFileSync(f, JSON.stringify({ endofcall: [], threeweek: [], ended_as: [] })); return f; })();
 function pngBuffer() {
   const zlib = require('zlib'), W = 64, H = 64, raw = Buffer.alloc((W * 3 + 1) * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W * 3; x++) raw[y * (W * 3 + 1) + 1 + x] = (x * 7 + y * 13 + ((x * y) % 251)) & 255;
@@ -21,7 +23,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
 
 (async () => {
   const sentMail = [];
-  const server = createServer({ dbPath: ':memory:', quiet: true, mailer: { send: async m => { sentMail.push(m); } } });
+  const server = createServer({ dbPath: ':memory:', quiet: true, formsFile: EMPTY_FORMS, mailer: { send: async m => { sentMail.push(m); } } });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   server.db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)").run(D.hashPassword('project manager pass'), Date.now());
