@@ -5,6 +5,9 @@ const D = require('./db');
 const { createMeeting } = require('./meet');
 const PR = require('./profile');
 const G = require('./google');
+const M = require('./mail');
+const E = require('./emails');
+const C = require('./crypto');
 
 const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
 const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
@@ -20,6 +23,8 @@ function createApi(db, opts = {}) {
   const ref = D.loadReference();
   const REGION_IDS = new Set(ref.REGIONS.map(r => r.id)), LANG_IDS = new Set(Object.keys(ref.LANGS)), HEARD = new Set(ref.HEARD);
   const q = (sql) => db.prepare(sql);
+  const mailer = M.createMailer(opts.mailer);                 // null when email is not set up
+  const box = C.makeBox(C.loadKey(opts.dbPath));              // encrypts the optional name and email
 
   /* ---------- tiny in-memory rate limiter (never written to disk, so no IP is kept) ---------- */
   const hits = new Map();
@@ -50,17 +55,68 @@ function createApi(db, opts = {}) {
     return { id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, state: stateOf(c), slot: c.slot, camOff: !!c.cam_off, trainee: c.trainee, joining: c.joining,
       connection: c.connection, door: c.door, meetUrl: stateOf(c) === 'booked' || stateOf(c) === 'held' ? c.meet_url : null,
       region: u ? u.region : '', lang: u ? u.lang : '',
+      email: (() => { const det = q('SELECT email_enc FROM contact_details WHERE contact_m=?').get(c.m); return det ? masked(box.open(det.email_enc)) : null; })(),
       ombuds: o ? { id: o.id, name: o.name, g: o.g, off: o.off, tz: o.tz, langs: o.langs } : null };
   }
   const contactByToken = tk => { if (typeof tk !== 'string' || tk.length < 16 || tk.length > 200) return null; return q('SELECT * FROM contacts WHERE token_hash=?').get(D.sha(tk)); };
 
   function generalise(c) {
     q("UPDATE contacts SET token_hash=NULL, slot=NULL, meet_url=NULL, case_no=NULL, state='generalised' WHERE m=?").run(c.m);
+    dropContact(c.m);
+  }
+
+  /* ---------- the optional email contact (option C): any name, any address, kept at most 30 days ---------- */
+  function dropContact(m) { q('DELETE FROM contact_details WHERE contact_m=?').run(m); q('DELETE FROM email_jobs WHERE contact_m=?').run(m); }
+  const masked = e => { const [u, d] = String(e).split('@'); return (u ? u[0] : '') + '***@' + (d || ''); };
+  function cleanContact(c) {
+    if (!c || typeof c !== 'object') return null;
+    const email = String(c.email || '').trim(); if (!email) return null;
+    if (email.length > 120 || !/^[^\s@<>",;:\\]+@[^\s@<>",;:\\]+\.[^\s@<>",;:\\]{2,}$/.test(email)) throw bad('That does not look like an email address. Check it, or leave it blank.');
+    const name = String(c.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60);
+    let tz = 'UTC'; try { new Intl.DateTimeFormat('en', { timeZone: String(c.tz) }); tz = String(c.tz); } catch (e) { /* keep UTC */ }
+    return { email, name, tz, plain: c.plain !== false };
+  }
+  function tzOffsetMin(utc, tz) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utc)).map(x => [x.type, x.value]));
+    return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(utc / 1000) * 1000) / 60000;
+  }
+  /* 09:00 on the day that is `days` after the local date of afterMs, in the visitor's own time zone */
+  function localNine(afterMs, days, tz) {
+    const off = tzOffsetMin(afterMs, tz), l = new Date(afterMs + off * 60000), guess = Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate() + days, 9, 0, 0);
+    let utc = guess - off * 60000; const off2 = tzOffsetMin(utc, tz); if (off2 !== off) utc = guess - off2 * 60000; return utc;
+  }
+  function scheduleJobs(m, slot, tz, kinds) {
+    q("DELETE FROM email_jobs WHERE contact_m=? AND state='pending' AND kind IN ('morning','threeweek','moved')").run(m);
+    const ins = q('INSERT INTO email_jobs(contact_m,kind,due) VALUES(?,?,?)'), now = Date.now();
+    kinds.forEach(k => ins.run(m, k, k === 'morning' ? localNine(slot + A.SLOT * 60000, 1, tz) : k === 'threeweek' ? localNine(slot, 21, tz) : now));
+  }
+  function originOf(req, ctx) {
+    if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost', o = (ctx.secure ? 'https://' : 'http://') + host;
+    return /^https?:\/\/[\w.:-]+$/.test(o) ? o : 'http://localhost';
+  }
+  /* Send what is due. Runs every minute from server.js; also right after a booking. A failure retries with back-off, five times. */
+  async function runMail(now = Date.now()) {
+    if (!mailer) return 0;
+    const jobs = q("SELECT * FROM email_jobs WHERE state='pending' AND due<=? ORDER BY due LIMIT 20").all(now); let sent = 0;
+    for (const j of jobs) {
+      const c = q('SELECT * FROM contacts WHERE m=?').get(j.contact_m), det = q('SELECT * FROM contact_details WHERE contact_m=?').get(j.contact_m), o = c && staffById(c.ombuds_id);
+      const needsBooked = j.kind === 'confirm' || j.kind === 'moved';
+      if (!c || !det || !o || c.state === 'generalised' || c.state === 'cancelled' || (needsBooked && stateOf(c) !== 'booked')) { q("UPDATE email_jobs SET state='skipped' WHERE id=?").run(j.id); continue; }
+      const d = { name: box.open(det.name_enc), plain: !!det.plain, tz: det.tz, ui_lang: det.ui_lang, origin: det.origin, ticketUrl: det.origin + '/#ticket/' + box.open(det.ticket_enc),
+        meetUrl: c.meet_url, slot: c.slot, ombuds: { id: o.id, name: o.name, g: o.g, off: o.off } };
+      const mail = E[j.kind](d);
+      try { await mailer.send({ to: box.open(det.email_enc), subject: mail.subject, text: mail.text }); q("UPDATE email_jobs SET state='sent' WHERE id=?").run(j.id); sent++; }
+      catch (e) { const t = j.tries + 1; q('UPDATE email_jobs SET tries=?, state=?, due=? WHERE id=?').run(t, t >= 5 ? 'failed' : 'pending', now + t * 10 * 60e3, j.id); console.error('[mail]', j.kind, e.message); }
+    }
+    return sent;
   }
   /* The nightly job: 30 days after the last conversation the exact time, the ticket and the video link are deleted. The numbered rows stay. */
   function purge(now = Date.now()) {
     const rows = q("SELECT m FROM contacts WHERE state IN ('booked','held','done','cancelled') AND last <= ?").all(now - 30 * A.DAY);
-    rows.forEach(r => q("UPDATE contacts SET token_hash=NULL, slot=NULL, meet_url=NULL, case_no=NULL, state='generalised' WHERE m=?").run(r.m));
+    rows.forEach(r => { q("UPDATE contacts SET token_hash=NULL, slot=NULL, meet_url=NULL, case_no=NULL, state='generalised' WHERE m=?").run(r.m); dropContact(r.m); });
+    q("DELETE FROM contact_details WHERE contact_m IN (SELECT m FROM contacts WHERE state='generalised')").run();   // belt and braces
+    q("DELETE FROM email_jobs WHERE state<>'pending' AND due < ?").run(now - 30 * A.DAY);
     q('DELETE FROM sessions WHERE exp < ?').run(now);
     return rows.length;
   }
@@ -104,6 +160,7 @@ function createApi(db, opts = {}) {
     const region = REGION_IDS.has(b.region) ? b.region : '';
     const pick = (v, ok, d) => ok.includes(v) ? v : d;
     if (!['yes', 'no'].includes(b.trainee)) throw bad('Please answer the trainee question.');
+    const contact = mailer ? cleanContact(b.contact) : null;     // ignored entirely when email is not set up
     const meet = await createMeeting();
     const token = crypto.randomBytes(16).toString('hex'), now = Date.now(), y = new Date().getFullYear();
     let m;
@@ -121,6 +178,15 @@ function createApi(db, opts = {}) {
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); if (e && /UNIQUE/.test(String(e.message))) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken'); throw e; }
     count('s_booked'); count('conv_' + pick(b.door, ['browse', 'narrow'], 'narrow'));
+    if (contact) {
+      try {
+        q('INSERT INTO contact_details(contact_m,name_enc,email_enc,ticket_enc,tz,ui_lang,plain,origin,created) VALUES(?,?,?,?,?,?,?,?,?)')
+          .run(m, box.seal(contact.name), box.seal(contact.email), box.seal(token), contact.tz, ['en', 'hi', 'bn', 'es', 'ru'].includes(b.uiLang) ? b.uiLang : 'en', contact.plain ? 1 : 0, originOf(req, ctx), Date.now());
+        scheduleJobs(m, slot, contact.tz, ['morning', 'threeweek']);
+        q('INSERT INTO email_jobs(contact_m,kind,due) VALUES(?,?,?)').run(m, 'confirm', Date.now());
+        setImmediate(() => runMail().catch(e => console.error('[mail]', e.message)));
+      } catch (e) { console.error('[contact]', e.message); }   // the booking itself is already safe
+    }
     return { token, ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(m)) };
   });
 
@@ -135,6 +201,7 @@ function createApi(db, opts = {}) {
     const c = contactByToken(b.token); if (!c) throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
     if (c.state !== 'booked') return { ticket: ticketView(c) };
     q("UPDATE contacts SET state='cancelled', slot=NULL, meet_url=NULL, last=? WHERE m=?").run(Date.now(), c.m);
+    dropContact(c.m);   // nothing more will be emailed, and the address is gone
     count('s_cancel');
     return { ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(c.m)) };
   });
@@ -155,7 +222,16 @@ function createApi(db, opts = {}) {
     if (!slotsOf(o, c.m).includes(slot)) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken');
     try { q('UPDATE contacts SET slot=?, week=?, last=? WHERE m=?').run(slot, D.weekOf(slot), slot, c.m); }
     catch (e) { if (/UNIQUE/.test(String(e.message))) throw new HttpError(409, 'That time was just taken. Please choose another.', 'taken'); throw e; }
+    const det = q('SELECT tz FROM contact_details WHERE contact_m=?').get(c.m);
+    if (det) { scheduleJobs(c.m, slot, det.tz, ['moved', 'morning', 'threeweek']); setImmediate(() => runMail().catch(e => console.error('[mail]', e.message))); }
     return { ticket: ticketView(q('SELECT * FROM contacts WHERE m=?').get(c.m)) };
+  });
+
+  /* A visitor can take their email address back at any time, without cancelling. */
+  route('POST', '/api/ticket/remove-email', (req, b, ctx) => {
+    limit('tk:' + ctx.ip, 60, 60e3);
+    const c = contactByToken(b.token); if (!c) throw new HttpError(404, 'We cannot find this ticket.', 'notfound');
+    dropContact(c.m); return { ticket: ticketView(c) };
   });
 
   route('POST', '/api/survey', (req, b, ctx) => {
@@ -338,7 +414,7 @@ function createApi(db, opts = {}) {
     finalizeJoin(r, c.value, avail, D.hashPassword(pw), null, ctx); return { ok: true }; });
 
   /* --- Google --- */
-  route('GET', '/api/auth/config', () => ({ google: G.configured() }));
+  route('GET', '/api/auth/config', () => ({ google: G.configured(), mail: !!mailer }));
   const joinErr = (msg, tk) => ({ __redirect: '/#join/' + encodeURIComponent(tk || '') + '?e=' + encodeURIComponent(msg) });
   route('GET', '/api/auth/google/start', (req, b, ctx) => {
     if (!G.configured()) throw bad('Google sign-in is not set up yet.');
@@ -394,7 +470,7 @@ function createApi(db, opts = {}) {
     }
     return fn(req, body, ctx, res);
   }
-  return { handle, purge, HttpError, count };
+  return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer };
 }
 
 function readJson(req) {

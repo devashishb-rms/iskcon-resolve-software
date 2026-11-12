@@ -253,3 +253,65 @@ test('google sign-in is off until configured', async () => {
   assert.equal((await call('GET', '/api/auth/config')).body.google, false);
   assert.equal((await call('GET', '/api/auth/google/start')).status, 400);
 });
+
+/* ---------------- optional email contact (option C) ---------------- */
+test('email is off by default: the option is not offered and a supplied address is ignored', async () => {
+  assert.equal((await call('GET', '/api/auth/config')).body.mail, false);
+  const o = (await panel()).find(x => x.id === 'o6'), r = await book('o6', o.slots[0], { contact: { email: 'x@example.org', name: 'X', tz: 'Asia/Kolkata' } });
+  assert.equal(r.status, 200); assert.equal(r.body.ticket.email, null);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0);
+});
+
+test('email on: confirmation, plain subject, encrypted at rest, scheduled follow-ups, and everything removed on cancel/delete/purge', async () => {
+  const sent = [], { createApi } = require('../server/api');
+  const s2 = createServer({ dbPath: ':memory:', quiet: true, mailer: { send: async m => { sent.push(m); } } });
+  await new Promise(r => s2.listen(0, '127.0.0.1', r)); const b2 = 'http://127.0.0.1:' + s2.address().port, d2 = s2.db;
+  try {
+  const c2 = async (method, path, body) => { const r = await fetch(b2 + path, { method, headers: body ? { 'Content-Type': 'application/json', host: 'resolve.test' } : {}, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  assert.equal((await c2('GET', '/api/auth/config')).body.mail, true);
+  const ombuds = (await c2('GET', '/api/panel')).body.ombuds, o = ombuds.find(x => x.id === 'o3');
+  const base = { ombudsId: 'o3', lang: 'en', region: 'inE', trainee: 'no', joining: 'me', connection: 'none', door: 'narrow' };
+
+  // bad addresses refused (including header injection), blank is fine
+  assert.equal((await c2('POST', '/api/book', { ...base, slot: o.slots[0], contact: { email: 'not-an-email' } })).status, 400);
+  assert.equal((await c2('POST', '/api/book', { ...base, slot: o.slots[0], contact: { email: 'a@b.org\r\nBcc: evil@x.org' } })).status, 400);
+  assert.equal((await c2('POST', '/api/book', { ...base, slot: o.slots[0], contact: { email: '', name: '' } })).status, 200);
+
+  const bk = await c2('POST', '/api/book', { ...base, slot: o.slots[1], uiLang: 'en', contact: { name: 'Hari', email: 'hari@example.org', tz: 'Asia/Kolkata', plain: true } });
+  assert.equal(bk.status, 200); assert.equal(bk.body.ticket.email, 'h***@example.org');
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(sent.length, 1, 'confirmation sent at once');
+  const m = sent[0]; assert.equal(m.to, 'hari@example.org'); assert.equal(m.subject, 'Your appointment', 'plain subject by default');
+  assert.ok(m.text.includes(bk.body.ticket.meetUrl) && m.text.includes('/#ticket/' + bk.body.token) && m.text.includes('Dear Hari'));
+  assert.ok(!/matter|about why|topic/i.test(m.subject), 'nothing about why');
+  // encrypted at rest
+  const row = d2.prepare('SELECT * FROM contact_details').get();
+  assert.ok(!JSON.stringify(row).includes('hari@example.org') && !JSON.stringify(row).includes('Hari') && !JSON.stringify(row).includes(bk.body.token));
+  // follow-ups are scheduled in the visitor's morning (09:00 Asia/Kolkata = 03:30 UTC) and three weeks on
+  const jobs = d2.prepare("SELECT kind,due FROM email_jobs WHERE state='pending' ORDER BY due").all();
+  assert.deepEqual(jobs.map(j => j.kind), ['morning', 'threeweek']);
+  assert.equal(new Date(jobs[0].due).toISOString().slice(11, 16), '03:30'); assert.ok(jobs[0].due > o.slots[1]);
+  assert.ok(Math.abs(jobs[1].due - (o.slots[1] + 21 * 86400e3)) < 2 * 86400e3);
+  // the morning-after email: two links, nothing that identifies the booking
+  d2.prepare("UPDATE email_jobs SET due=? WHERE kind='morning'").run(Date.now() - 1000);
+  assert.equal(await s2.api.runMail(), 1);
+  const morn = sent.find(x => x.subject === 'Following up');
+  assert.ok(morn && morn.text.includes('/#survey') && morn.text.includes('/#again/o3'), 'two links: the survey and a route back to the same person');
+  assert.ok(!morn.text.includes(bk.body.token) && !/contact-\d|anonymous-user/.test(morn.text), 'nothing that links the survey to the booking');
+  // reschedule sends a "moved" email and re-plans the follow-ups
+  const rs = await c2('POST', '/api/ticket/reschedule', { token: bk.body.token, slot: o.slots[3] }); assert.equal(rs.status, 200);
+  await new Promise(r => setTimeout(r, 150));
+  assert.ok(sent.some(x => x.subject === 'Your appointment has moved' && x.text.includes('The video link is unchanged')));
+  assert.deepEqual(d2.prepare("SELECT kind FROM email_jobs WHERE state='pending' ORDER BY due").all().map(j => j.kind), ['morning', 'threeweek']);
+  // remove the address without cancelling
+  const rm = await c2('POST', '/api/ticket/remove-email', { token: bk.body.token }); assert.equal(rm.body.ticket.email, null);
+  assert.equal(d2.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0); assert.equal(d2.prepare('SELECT COUNT(*) n FROM email_jobs').get().n, 0);
+  assert.equal((await c2('POST', '/api/ticket', { token: bk.body.token })).body.ticket.state, 'booked', 'the booking itself is untouched');
+  // delete-ticket and cancel also remove the address
+  const b3 = await c2('POST', '/api/book', { ...base, slot: o.slots[4], contact: { email: 'a@example.org', tz: 'UTC' } });
+  await c2('POST', '/api/ticket/cancel', { token: b3.body.token }); assert.equal(d2.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0);
+  const b4 = await c2('POST', '/api/book', { ...base, slot: o.slots[5], contact: { email: 'b@example.org', tz: 'UTC' } });
+  d2.prepare('UPDATE contacts SET last=? WHERE m=?').run(Date.now() - 31 * 86400e3, +b4.body.ticket.id.split('-')[1]);
+  createApi(d2, { dbPath: ':memory:' }).purge(); assert.equal(d2.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0, 'the 30-day purge removes the address');
+  } finally { s2.close(); }
+});

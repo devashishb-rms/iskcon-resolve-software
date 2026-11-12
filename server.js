@@ -94,10 +94,11 @@ function createServer(opts = {}) {
         fs.readdirSync(dir).filter(n => /^resolve-.*\.db$/.test(n)).sort().slice(0, -14).forEach(n => fs.unlinkSync(path.join(dir, n)));
       } catch (e) { console.error('[backup]', e.message); }
     };
+    if (api.mailEnabled) { const mt = setInterval(() => api.runMail().catch(e => console.error('[mail]', e.message)), 60e3); mt.unref(); server.on('close', () => clearInterval(mt)); }
     const tick = () => { try { const n = api.purge(); if (n && !opts.quiet) console.log(`[purge] generalised ${n} contact(s)`); } catch (e) { console.error('[purge]', e.message); } backup(); };
     const t = setInterval(tick, 6 * 3600e3); t.unref(); setTimeout(backup, 5000).unref();
     server.on('close', () => { clearInterval(t); try { db.close(); } catch (e) { } });
-    server.db = db;
+    server.db = db; server.api = api; server.api = api;
   }
   return server;
 }
