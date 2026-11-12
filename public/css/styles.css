@@ -544,3 +544,14 @@ header.site .bar{gap:.5rem 1.5rem}
   header.site .bar .langsel{grid-column:2;grid-row:1;margin:0}
   header.site .bar nav.main{grid-column:1/-1;grid-row:2;justify-content:center;margin:0;flex:none}
 }
+/* desktop: logo left, the six menu items centred on the page, language selector right */
+@media(min-width:1181px){
+  header.site .bar:has(.langsel){display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  header.site .bar:has(.langsel) .brand{justify-self:start}
+  header.site .bar:has(.langsel) nav.main{margin:0;justify-content:center;flex:none}
+  header.site .bar:has(.langsel) .langsel{justify-self:end}
+}
+
+nav.main a.navlogin{border-color:var(--brand);color:var(--brand);font-weight:600;background:var(--surface)}
+nav.main a.navlogin:hover{background:var(--brand-soft);color:var(--brand)}
+nav.main a.btn.primary,nav.main a.navlogin{font-size:.92rem}
