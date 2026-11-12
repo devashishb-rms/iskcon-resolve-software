@@ -36,13 +36,18 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
   loaded = true;
 
   console.log('\nVisitor site');
-  await test('home page loads with the confidentiality promise above the fold', async () => {
+  await test('home page: one-line centred title, confidentiality in an (i) pop-up that states the limit, notice can be dismissed', async () => {
     assert.strictEqual(await page.locator('h1').first().innerText(), 'Somewhere to think it through.');
-    const promise = page.locator('.promise');
-    assert.ok(await promise.isVisible());
-    const box = await promise.boundingBox();
-    assert.ok(box.y + 100 < 900, 'promise should start within the first screen');
-    assert.match(await promise.innerText(), /Child Protection Office/);
+    const h = await page.locator('h1').first().boundingBox();
+    assert.ok(h.height < 70, 'title must not wrap');
+    const btn = page.locator('.info-btn'), pop = page.locator('#prom');
+    assert.ok(await btn.isVisible()); assert.ok(!(await pop.isVisible()), 'closed until asked for');
+    await btn.click(); assert.ok(await pop.isVisible());
+    assert.match(await pop.innerText(), /Child Protection Office/);
+    await page.keyboard.press('Escape'); await page.mouse.move(5, 500); assert.ok(!(await pop.isVisible()));
+    const strip = page.locator('#ustrip'); assert.ok(await strip.isVisible());
+    assert.ok((await strip.boundingBox()).height < 50, 'notice stays on one line');
+    await page.locator('.ustrip-x').click(); assert.strictEqual(await strip.count(), 0);
   });
 
   await test('top navigation has five items and only the first is a styled button', async () => {

@@ -8,17 +8,24 @@ function siteView(r){
     <a class="brand" href="#home">${LOGO}<span>ISKCON <b>Resolve</b></span></a>
     <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}</nav>
     <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
-  </div>${r!=='urgent'?`<div class="urgentstrip"><div class="wrap">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></div></div>`:''}</header>
+  </div>${r!=='urgent'&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:''}</header>
   <main class="page"><div class="wrap">${note}${body}</div></main>
   <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a>${LIVE?'<a href="#signin">Ombuds sign in</a>':''}<p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
 }
 
 /* ---------- Home (spec 5.1) ---------- */
+const stripGone=()=>{try{return sessionStorage.getItem('stripGone')==='1'}catch(e){return false}};
+ACT.closeStrip=()=>{try{sessionStorage.setItem('stripGone','1')}catch(e){};const e=$('#ustrip');if(e)e.remove()};
+ACT.togglePromise=a=>{const w=$('#promise'),on=!w.classList.contains('open');w.classList.toggle('open',on);a.setAttribute('aria-expanded',on)};
+document.addEventListener('click',e=>{const w=document.getElementById('promise');if(w&&w.classList.contains('open')&&!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('.info-btn');if(b)b.setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('promise');if(w)w.classList.remove('open')}});
 function pHome(){return `
- <section class="hero"><div class="stack"><h1>${t('hero_h')}</h1>
-  <p>${t('hero_p1')}</p><p>${t('hero_p2')}</p><p class="muted">${t('hero_p3')}</p>
-  <p><a class="btn primary" href="#book">${t('cta_find')}</a></p></div>
-  <aside class="promise" aria-labelledby="prom"><h2 id="prom">${t('conf_h')}</h2><p>${t('conf_p1')}</p><p class="limit">${t('conf_p2')}</p></aside></section>
+ <section class="hero"><h1>${t('hero_h')}</h1>
+  <p class="lead">${t('hero_p1')}</p><p class="lead2">${t('hero_p2')}</p>
+  <p class="cta"><a class="btn primary" href="#book">${t('cta_find')}</a></p>
+  <p class="muted herosmall">${t('hero_p3')}</p>
+  <div class="info" id="promise"><button type="button" class="info-btn" data-act="togglePromise" aria-expanded="false" aria-controls="prom"><span class="i" aria-hidden="true">i</span>${t('conf_h')}</button>
+   <div class="pop" id="prom" role="region" aria-label="${t('conf_h')}"><p>${t('conf_p1')}</p><p class="limit">${t('conf_p2')}</p></div></div></section>
  <section class="sec"><h2>Established 2002, under charter from the GBC</h2><p style="max-width:62ch">Independent of temple management. Our director founded the ombuds programmes at the US Department of the Interior and at Ashoka University, serves on the board of the International Ombudsman Association, and has trained over 400 mediators.</p></section>
  <section class="sec"><div class="cols3">
   <div><h3>You choose who you speak to</h3><p>See the whole panel, with their languages, where they are, and the communities they will not take matters from. Pick whoever feels right.</p></div>
