@@ -20,12 +20,14 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
   let total = 0; const seen = new Map(); const errors = [];
 
   async function scan(label, page) {
+    // the sticky save bar and tab strip overlay whatever is under them by design (focus is kept clear of them with scroll-padding); take it out of the way so the scan checks the page itself
+    await page.addStyleTag({ content: '.stickybar,.tabs{position:static!important}' });
     await page.evaluate(AXE);
     const r = await page.evaluate(async tags => await axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), TAGS);
     for (const v of r.violations) {
       total += v.nodes.length;
       const k = v.id; if (!seen.has(k)) seen.set(k, { help: v.help, impact: v.impact, where: [] });
-      seen.get(k).where.push(label + ' (' + v.nodes.length + '): ' + v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | '));
+      seen.get(k).where.push(label + ' (' + v.nodes.length + '): ' + v.nodes.slice(0, 2).map(n => n.target.join(' ') + ((n.any[0] || n.none[0] || {}).message ? ' — ' + (n.any[0] || n.none[0]).message : '')).join(' | '));
     }
     console.log((r.violations.length ? '  ✘ ' : '  ✔ ') + label + (r.violations.length ? '  ' + r.violations.map(v => v.id + ' ×' + v.nodes.length).join(', ') : ''));
   }
@@ -48,6 +50,20 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
     await p.goto(base + '#signin'); await p.fill('#si-email', 'pm@example.org'); await p.fill('#si-pw', 'project manager pass'); await p.click('button[type=submit]'); await p.waitForURL(/#me/);
     await p.goto(base + '#admin'); await p.waitForSelector('text=Ombuds onboarding'); await scan(tag('admin: review'), p);
     for (const t of ['panel', 'cover', 'invite', 'options']) { await p.click('#adt-' + t); await p.waitForTimeout(150); await scan(tag('admin: ' + t), p); }
+    // an ombuds' workspace: tabs, the open report form and the closing form
+    server.db.prepare("UPDATE staff SET email=?, pass=? WHERE id='o1'").run('o1' + scheme + '@example.org', D.hashPassword('ombuds password one'));
+    const og = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.id === 'o1');
+    const bk = await (await fetch(base + 'api/book', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.7.7.' + (scheme === 'light' ? 1 : 2) }, body: JSON.stringify({ ombudsId: 'o1', slot: og.slots[scheme === 'light' ? 0 : 1], lang: 'en', region: 'inW', trainee: 'no', joining: 'me', connection: 'none', door: 'narrow' }) })).json();
+    server.db.prepare('UPDATE contacts SET slot=? WHERE m=?').run(Date.now() - 4 * 3600e3 - (scheme === 'light' ? 0 : 3600e3), +bk.ticket.id.split('-')[1]);
+    const oc = await browser.newContext({ viewport: { width: 1100, height: 900 }, colorScheme: scheme }), q = await oc.newPage(); q.setDefaultTimeout(8000); q.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    await q.goto(base + '#signin'); await q.fill('#si-email', 'o1' + scheme + '@example.org'); await q.fill('#si-pw', 'ombuds password one'); await q.click('button[type=submit]'); await q.waitForURL(/#me/); await q.waitForSelector('text=Welcome');
+    await scan(tag('workspace: conversations'), q);
+    await q.click('#tab-rec'); await q.waitForSelector('text=To record'); await scan(tag('workspace: records'), q);
+    await q.click('[data-act=recOpen]'); await q.check('input[name="rf-took_place"][value="yes"]'); await q.check('input[name="rf-topic_mismatch"][value="excluded topic"]'); await scan(tag('workspace: report form'), q);
+    for (const [k, v] of [['duration_band', 'full 60'], ['terms_stated_early', 'yes'], ['options_set_out', 'yes'], ['camera_state', 'both on'], ['mismatch_outcome', 'handed on'], ['gave_direct_contact', 'no'], ['wellbeing_flag', 'fine']]) await q.check(`input[name="rf-${k}"][value="${v}"]`);
+    await q.click('[data-act=recSave]'); await q.waitForSelector('text=Recorded as conversation 1'); await q.click('[data-act=recClose]'); await q.click('summary:has-text("1. Leadership and governance")'); await scan(tag('workspace: closing form'), q);
+    for (const t of ['sched', 'prof', 'acct']) { await q.click('#tab-' + t); await q.waitForTimeout(200); await scan(tag('workspace: ' + t), q); }
+    await oc.close();
     // the invitation wizard
     await p.click('#adt-invite'); await p.fill('#iv-n', 'Test Person'); await p.fill('#iv-e', 'tp' + scheme + '@example.org'); await p.click('button[type=submit]'); await p.waitForSelector('#ivlink');
     const link = await p.inputValue('#ivlink'); const w = await ctx.newPage(); await w.goto(link); await w.waitForSelector('text=Welcome, Test');

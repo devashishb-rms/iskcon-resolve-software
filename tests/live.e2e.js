@@ -245,6 +245,31 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     const txt = await o.locator('main').innerText(); assert.ok(!/@|\+\d{6}/.test(txt));
   });
 
+  await test('Records tab: report a conversation, link a returning visitor, close the matter with fixed choices only', async () => {
+    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'Gopāla Dāsa');
+    const b2 = await (await fetch(base + 'api/book', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.1.1.1' }, body: JSON.stringify({ ombudsId: g.id, slot: g.slots[1], lang: 'en', region: 'inS', trainee: 'no', joining: 'me', connection: 'none', door: 'narrow' }) })).json();
+    assert.ok(b2.token);
+    const ms = server.db.prepare("SELECT m FROM contacts WHERE state='booked' AND ombuds_id=? ORDER BY m").all(g.id).map(r => r.m);
+    ms.forEach((m, i) => server.db.prepare('UPDATE contacts SET slot=? WHERE m=?').run(Date.now() - (3 + i) * 3600e3, m));   // they have both happened
+    await o.goto(base + '#me'); await o.reload(); await o.waitForSelector('text=Welcome, Gopāla'); await o.click('#tab-rec'); await o.waitForSelector('text=To record');
+    assert.ok(await o.locator('[data-act=recOpen]').count() >= 2, 'both conversations are waiting');
+    assert.equal(await o.locator('input[type=text], textarea').count(), 0, 'no text box anywhere on the Records tab');
+    await o.click('[data-act=recOpen] >> nth=0');
+    await o.click('[data-act=recSave]'); await o.waitForSelector('text=Please answer every question');
+    await o.check('input[name="rf-took_place"][value="yes"]');
+    for (const [k, v] of [['duration_band', 'full 60'], ['terms_stated_early', 'yes'], ['options_set_out', 'yes'], ['camera_state', 'both on'], ['topic_mismatch', 'no'], ['gave_direct_contact', 'no'], ['wellbeing_flag', 'fine']]) await o.check(`input[name="rf-${k}"][value="${v}"]`);
+    await o.check('input[data-rfm=pointed_toward][value="time to think"]'); await o.click('[data-act=recSave]'); await o.waitForSelector('text=Recorded as conversation 1');
+    await o.selectOption('select[data-link]', { index: 1 }); await o.waitForSelector('text=Linked:');
+    await o.click('[data-act=recOpen]'); await o.check('input[name="rf-took_place"][value="no-show"]'); await o.click('[data-act=recSave]'); await o.waitForSelector('text=Recorded as conversation 2');
+    await o.click('[data-act=recClose]'); await o.click('[data-act=recDoClose]'); await o.waitForSelector('text=Please choose at least one issue');
+    await o.click('summary:has-text("1. Leadership and governance")'); await o.check('input[data-cf=issues][value="0.1"]');
+    await o.check('input[data-cf=handled][value="Coaching"]'); await o.click('[data-act=recDoClose]'); await o.waitForSelector('text=roughly how many hours');
+    await o.selectOption('#cf-h', '2'); await o.click('[data-act=recDoClose]'); await o.waitForSelector('text=private notes have been destroyed');
+    await o.check('input[data-cf=notes]'); await o.click('[data-act=recDoClose]'); await o.waitForSelector('text=is closed');
+    const row = server.db.prepare('SELECT * FROM cases').get(); assert.equal(row.conversations_held, 2); assert.equal(row.region_reporting, 'India'); assert.equal(row.hours_spent, 2); assert.equal(row.risk_level, 'low');
+    assert.ok(!JSON.stringify(row).match(/Gopal|Menon|@/), 'the case identifies nobody');
+  });
+
   await test('sign out, wrong password message, and the sign-in page offers no Google button until it is configured', async () => {
     const s = await newPage(); await s.goto(base + '#signin'); await s.fill('#si-email', 'pm@example.org'); await s.fill('#si-pw', 'wrong wrong wrong'); await s.click('button[type=submit]');
     await s.waitForSelector('text=do not match'); assert.equal(await s.locator('text=Continue with Google').count(), 0);

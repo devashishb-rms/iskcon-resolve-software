@@ -59,7 +59,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 input[type=text],input[type=email],select{font:inherit;padding:.65rem .8rem;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;min-height:44px}
 .choice{display:flex;gap:.7rem;align-items:flex-start;padding:.8rem 1rem;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
 .choice:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
-.choice input{margin-top:.35rem;width:1.1rem;height:1.1rem;accent-color:var(--brand)}
+.choice input{margin-top:.2rem;width:1.5rem;height:1.5rem;flex:none;accent-color:var(--brand)}   /* 24px: the minimum touch target in WCAG 2.2 */
 .choices{display:grid;gap:.6rem}
 .chip{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .6rem;border-radius:99px;background:var(--surface2);font-size:.82rem;border:1px solid var(--line);white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent} .chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
@@ -236,6 +236,7 @@ input[type=time],input[type=date]{width:auto}
 .spin{display:inline-block;width:.9em;height:.9em;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-.1em}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none;border-top-color:var(--line)}}
+html{scroll-padding-bottom:6rem;scroll-padding-top:6rem}   /* a focused field is never left hidden behind the sticky save bar or tab strip (WCAG 2.4.11) */
 .stickybar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:.8rem 0;justify-content:space-between;z-index:5}
 
 /* ===== onboarding, profile, schedule, admin ===== */

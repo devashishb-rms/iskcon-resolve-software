@@ -190,13 +190,13 @@ function signinView(){const s=LV.signin;
 ACT.logout=async()=>{try{await api('/logout',{})}catch(e){}LV.me=false;LV.bk=null;LV.av=null;LV.mt='conv';go('home')};
 
 const SIGNIN_ERR={noaccount:'That Google account does not have an account here. Ask the Project Manager to invite you.',google:'Google sign-in did not work. You can use your password instead.',cancelled:'Google sign-in was cancelled.'};
-const meTabs=[['conv','Conversations'],['sched','Schedule'],['prof','Profile'],['acct','Account']];
+const meTabs=[['conv','Conversations'],['rec','Records'],['sched','Schedule'],['prof','Profile'],['acct','Account']];
 function meLive(){const u=LV.me;
   return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name||'').split(' ')[0]||'')}</h1><p class="muted">${u.role==='ombuds'?'Your conversations, and when you are free.':'You are signed in as '+esc(u.role)+'.'}</p></div>
   ${u.role!=='ombuds'?`<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>`:statusBanner(u)+workBanners(u)}
   ${u.role==='ombuds'?`<div class="tabs" role="tablist" aria-label="Workspace">${meTabs.map(([k,t])=>`<button role="tab" id="tab-${k}" aria-selected="${LV.mt===k}" class="${LV.mt===k?'on':''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>`:''}
-  <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${u.role!=='ombuds'?acctTab():LV.mt==='conv'?convTab():LV.mt==='sched'?scheduleTab():LV.mt==='prof'?profileTab():acctTab()}</div></div>`}
-ACT.lvTab=a=>{LV.mt=a.dataset.t;LV.focusId='tab-'+a.dataset.t;render()};
+  <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${u.role!=='ombuds'?acctTab():LV.mt==='conv'?convTab():LV.mt==='rec'?recordsTab():LV.mt==='sched'?scheduleTab():LV.mt==='prof'?profileTab():acctTab()}</div></div>`}
+ACT.lvTab=a=>{LV.mt=a.dataset.t;if(a.dataset.t==='rec'){LV3.data=null;LV3.msg='';LV3.form=null;LV3.closing=null}LV.focusId='tab-'+a.dataset.t;render()};
 
 const bkWhen=(c,off)=>`${fmtU(c.slot,off,'en-GB',{weekday:'long',day:'numeric',month:'long'})}, <b>${fmtU(c.slot,off,'en-GB',O_T)}</b>`;
 function bkCard(c,off,past){
