@@ -9,7 +9,7 @@ function siteView(r){
     <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
   </div>${r!=='urgent'&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:''}</header>
   <main class="page vis"><div class="wrap">${note}${body}</div></main>
-  <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a>${LIVE?'<a href="#signin">Ombuds sign in</a>':''}<p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
+  <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a><p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
 }
 
 /* ---------- Home (spec 5.1) ---------- */
