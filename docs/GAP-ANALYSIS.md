@@ -156,7 +156,7 @@ Units are **working days for one experienced developer** (my own pace is faster 
 ## 4. Questions for you
 (The spec is final: the sponsor's call with the ombuds expert has happened and reconfirmed it, so nothing below waits on further spec changes.)
 1. **Visitor identity (section 1): A, B or C?**
-2. **Surveys:** keep the 10-question Ombuds Services Survey, or switch to the spec's 4 + 15 questions? (Please supply the 19 questions.)
+2. ~~Surveys~~ **Decided:** build both and make it a switch for the sponsor (see STATUS-AND-BACKLOG.md). Still needed: the spec's 19 questions.
 3. **Taxonomy:** adopt the spec's 14 locations and 9 categories? Confirm the three points in spec 3.2.
 4. **No-JavaScript:** is it a hard launch requirement (acceptance test 4)? It is the most expensive architectural item.
 5. **Mentor and trainee tiers:** needed at launch, or later?

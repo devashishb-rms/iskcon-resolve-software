@@ -17,7 +17,9 @@
 
 **Credentials and access:** server `ec2-user@13.211.69.125` with `~/.ssh/iskcon-saas`; admin login for the user's account email was created on the server (password was shown once; change it under Account).
 
-**Still open (needs the user):** the six questions at the end of `docs/GAP-ANALYSIS.md` (surveys 10 vs 4+15 questions, no-JavaScript requirement, mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
+**Survey decision (user, 12 Nov):** build BOTH survey options and keep them handy to switch between; the sponsor will choose later. Option 1 = the current 10-question Ombuds Services Survey. Option 2 = the spec's end-of-call survey (4 fields) + three-week survey (15 fields + optional comment). Plan: survey questions as data, one setting `survey_variant` (`ten` or `spec`), a switch on the Project Manager's admin panel, anonymous and unlinked to bookings in both; emails link to whichever is active. **Needs from the user: the 19 questions for option 2** (not in the DOCX; they are in the companion 'Forms and reports' document).
+
+**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (no-JavaScript requirement, mentor/trainee tiers at launch, two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
 
 ---
 
