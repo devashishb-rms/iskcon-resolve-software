@@ -14,7 +14,7 @@ let LIVE=false;   // true when served by the API (see live.js); false = the self
 })();
 
 function freshFlow(){return{step:'door',door:null,q:{lang:S&&S.lang||'en',region:'',gender:'',concern:'',first:''},list:[],ombudsId:null,connection:null,connShown:false,slot:null,weeks:2,
-  d:{joining:'me',camOff:false,trainee:null,heard:'',region:'',lang:''},err:{},matchNet:null,reached:{}}}
+  d:{joining:'me',camOff:false,trainee:null,heard:'',region:'',lang:'',cname:'',cemail:'',cplain:true},err:{},matchNet:null,reached:{}}}
 /* ===== Anonymous users and contacts =====
    The system never learns who a visitor is, so it cannot tell a returning visitor from a new one. Every contact therefore gets
    the next contact-M and a fresh anonymous-user-N. Only the ombuds, who is in the conversation, can say "this is someone I have spoken to before". */

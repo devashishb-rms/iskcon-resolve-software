@@ -39,7 +39,7 @@ async function liveStart(){
   document.body.classList.add('live');
   try{S.device.surveyDone=JSON.parse(localStorage.getItem('rs_sv')||'{}')}catch(e){}
   await refreshPanel();
-  try{LV.google=(await api('/auth/config')).google}catch(e){}
+  try{const cf=await api('/auth/config');LV.google=cf.google;LV.mail=cf.mail}catch(e){}
   liveCount('s_arrive');
   render();
 }
@@ -50,6 +50,7 @@ const TITLES={admin:'Onboarding (admin)',home:'ISKCON Resolve',book:'Book a conv
 render=function(){
   if(!LIVE)return _render();
   const full=route(),r=full.split('?')[0],app=$('#app');if(!app)return;LV.qs=new URLSearchParams(full.split('?')[1]||'');
+  if(r.startsWith('again/')){againRoute(r.slice(6));return}
   const staff=r==='signin'||r==='me'||r==='admin'||r.startsWith('join/')||r.startsWith('staff');
   if(S.flow&&['conn','time','confirm'].includes(S.flow.step)&&!OM[S.flow.ombudsId])S.flow.step='pick';
   app.innerHTML=staff?liveStaffView(r):siteView(r);
@@ -60,6 +61,12 @@ render=function(){
   LV.focusId=null;
 };
 const loadingBlock=(what='Loading')=>`<div class="stack-lg" style="max-width:640px"><h1 class="sr">${what}</h1><p class="muted" role="status"><span class="spin" aria-hidden="true"></span> ${what}…</p></div>`;
+
+/* The link in the morning-after email: straight to the times of the person you spoke with. Carries no booking reference, so it links to nothing. */
+function againRoute(id){const o=OM[id],f=freshFlow();f.q.lang=S.lang||'en';f.q.gender='np';f.door='browse';f.connection='none';
+  if(o){f.ombudsId=o.id;f.list=[o];f.step='time';f.d.lang=o.langs.includes(f.q.lang)?f.q.lang:o.langs[0]}
+  S.flow=f;history.replaceState(null,'',location.pathname+location.search+'#book');render();
+  if(!o)modal('<p>This person is not taking new bookings right now. Please choose someone else.</p>')}
 
 /* ---------- booking flow overrides ---------- */
 LACT.backPick=()=>{const f=S.flow;if(f.resched){const tk=f.resched;S.flow=freshFlow();go('ticket/'+tk);return}f.step='pick';render()};
@@ -72,9 +79,12 @@ LACT.book=async()=>{const f=S.flow,d=f.d;if(f.busy)return;f.err={};
   if(!d.trainee){f.err.trainee='Please choose one. Either answer is fine.';render();return}
   const o=OM[f.ombudsId];if(!o){f.step='pick';render();return}
   const lang=d.lang||(o.langs.includes(f.q.lang)?f.q.lang:o.langs[0]),region=d.region!==''?d.region:(f.q.region||'');
+  const em=(d.cemail||'').trim();
+  if(em&&!/^[^\s@<>",;:\\]+@[^\s@<>",;:\\]+\.[^\s@<>",;:\\]{2,}$/.test(em)){f.err.cemail='That does not look like an email address. Check it, or leave it blank.';render();const el=document.getElementById('d-cemail');if(el)el.focus();return}
   f.busy=true;render();
   try{
-    const j=await api('/book',{ombudsId:o.id,slot:f.slot,lang,region,camOff:d.camOff,trainee:d.trainee,joining:d.joining,connection:f.connection||'none',door:f.door,heard:d.heard});
+    let tzn='UTC';try{tzn=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){}
+    const j=await api('/book',{ombudsId:o.id,slot:f.slot,lang,region,camOff:d.camOff,trainee:d.trainee,joining:d.joining,connection:f.connection||'none',door:f.door,heard:d.heard,uiLang:S.lang,contact:em?{name:(d.cname||'').trim(),email:em,plain:d.cplain!==false,tz:tzn}:undefined});
     const lg=f.q.lang;S.flow=freshFlow();S.flow.q.lang=lg;LV.tk[j.token]={s:'ok',d:j.ticket,fresh:true};liveFlush();
     go('ticket/'+j.token);window.scrollTo(0,0);
   }catch(e){f.busy=false;
@@ -99,7 +109,7 @@ const livePTicket=function(tk){
   if(e.s==='gone')return `<div class="stack-lg" style="max-width:640px"><h1>We cannot find this ticket.</h1><p>It may have been cancelled or deleted, or the link may have been copied incompletely. Tickets are deleted 30 days after your last conversation, and we cannot recover one: we do not know who it belongs to.</p><div class="row"><a class="btn primary" href="#book">Book a conversation</a></div></div>`;
   const d=e.d,o=d.ombuds||{name:'your ombuds',g:'m',off:0,tz:''},first=o.name.split(' ')[0],he=o.g==='m'?'he':'she';
   const notice=e.notice?`<div class="callout ok" role="status"><b class="t">Done</b>${esc(e.notice)}</div>`:'';
-  const rows=`<table class="kept"><tbody><tr><td>${esc(d.id)}</td><td class="y">${esc(o.name)}, the time, camera ${d.camOff?'off':'on'}, trainee ${d.trainee==='yes'?'yes':'no'}, joining: ${esc(d.joining)}. The exact time is deleted 30 days after your last conversation.</td></tr><tr><td>${esc(d.userId)}</td><td class="y">The region (${esc(d.region&&REG[d.region]?REG[d.region].label:'not given')}) and language (${esc(LANGS[d.lang]||d.lang)}) you chose. Nothing else.</td></tr><tr><td>Counters</td><td class="y">Which door, the connection answer, a few separate tallies</td></tr><tr><td>Not stored</td><td class="n">Your name, email, phone number, IP address, or why you booked. Never asked.</td></tr></tbody></table>`;
+  const rows=`<table class="kept"><tbody><tr><td>${esc(d.id)}</td><td class="y">${esc(o.name)}, the time, camera ${d.camOff?'off':'on'}, trainee ${d.trainee==='yes'?'yes':'no'}, joining: ${esc(d.joining)}. The exact time is deleted 30 days after your last conversation.</td></tr><tr><td>${esc(d.userId)}</td><td class="y">The region (${esc(d.region&&REG[d.region]?REG[d.region].label:'not given')}) and language (${esc(LANGS[d.lang]||d.lang)}) you chose. Nothing else.</td></tr><tr><td>Counters</td><td class="y">Which door, the connection answer, a few separate tallies</td></tr>${d.email?`<tr><td>Your email</td><td class="y">${esc(d.email)}, encrypted. Deleted 30 days after your last conversation, or when you remove it.</td></tr>`:''}<tr><td>Not stored</td><td class="n">${d.email?'Your phone number, IP address, or why you booked. Never asked.':'Your name, email, phone number, IP address, or why you booked. Never asked.'}</td></tr></tbody></table>`;
   if(d.state==='cancelled')return `<div class="stack-lg" style="max-width:640px">${notice}<h1>This booking was cancelled.</h1><p>The time has been released. Nothing else was kept.</p><div class="row"><button class="btn primary" data-act="reschedTicket" data-t="${esc(tk)}" data-new="1">Choose another time with ${esc(first)}</button><a class="btn" href="#book">Start again</a></div></div>`;
   if(d.state==='held'||d.state==='done'){const done=surveyDone(tk);
     return `<div class="stack-lg" style="max-width:700px"><div><h1>After the conversation</h1><p class="muted">During the hour the system does nothing: no recording, no transcript, no AI note-taker.</p></div>
@@ -109,8 +119,8 @@ const livePTicket=function(tk){
   const link=ticketUrl(tk),ics='data:text/calendar;charset=utf-8,'+encodeURIComponent(icsLive(d,tk)),ask=S.flow.confirmCancel===d.id,until=d.slot-Date.now();
   const day=fmtL(d.slot,loc(),{weekday:'long',day:'numeric',month:'long'}),tm=fmtL(d.slot,loc(),O_T),theirs=fmtU(d.slot,o.off,loc(),O_T);
   return `<div class="stack-lg" style="max-width:760px">${notice}<div><h1>You are booked.</h1><p class="muted">With ${esc(o.name)} on <b>${esc(day)}, ${esc(tm)}</b> your time (${esc(myTZ())}). It will be ${esc(theirs)} where ${he} is.</p><p style="margin-top:.5rem"><span class="chip brand">Starts in ${esc(untilText(until))}</span></p></div>
-  <div class="callout warn"><b class="t">Keep this link. It is your ticket.</b>We do not know who you are, so we cannot email it to you and we cannot find it again for you. Save it, add it to your calendar, or write it down.
-   <div class="row" style="margin-top:.7rem;flex-wrap:nowrap"><input id="tkurl" class="mono" readonly value="${esc(link)}" style="flex:1;min-width:0;padding:.55rem;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)" aria-label="Your ticket link"><button class="btn sm primary" data-act="copyTicket">Copy</button></div><span id="copymsg" class="small" role="status"></span></div>
+  <div class="callout warn"><b class="t">Keep this link. It is your ticket.</b>${d.email?`We have also emailed it to <b>${esc(d.email)}</b>. Keep that address or this link: we cannot find either again for you.`:'We do not know who you are, so we cannot email it to you and we cannot find it again for you. Save it, add it to your calendar, or write it down.'}
+   <div class="row" style="margin-top:.7rem;flex-wrap:nowrap"><input id="tkurl" class="mono" readonly value="${esc(link)}" style="flex:1;min-width:0;padding:.55rem;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)" aria-label="Your ticket link"><button class="btn sm primary" data-act="copyTicket">Copy</button></div><span id="copymsg" class="small" role="status"></span>${d.email?`<div class="row" style="margin-top:.5rem"><button class="btn sm quiet" data-act="removeEmail" data-t="${esc(tk)}">Remove my email address</button><span class="small muted">Your booking stays as it is.</span></div>`:''}</div>
   <div class="grid g2"><div class="card stack"><h3>Join the conversation</h3>${d.meetUrl?`<div class="row"><a class="btn primary" href="${esc(d.meetUrl)}" target="_blank" rel="noopener noreferrer">Open the video link</a></div><p class="mono small" id="meetlink" style="word-break:break-all">${esc(d.meetUrl)}</p>`:''}<p class="small muted">Works from any browser. Nothing to install. Use it at the start time${until>600000?': it is not needed before then':''}. ${d.camOff?'You asked to keep your camera off.':''}</p></div>
    <div class="card stack"><h3>Add it to your calendar</h3><p class="small muted">A calendar file titled only “Conversation”, with a reminder 30 minutes before. It is made in your browser; nothing is sent anywhere.</p><div class="row"><a class="btn sm" id="icslink" download="conversation.ics" href="${ics}">Download .ics file</a></div></div></div>
   <div class="card"><h3>What will happen</h3><p>${he==='he'?'He':'She'} will spend the first few minutes explaining how this works and what ${he} can and cannot do. Then the time is yours. You do not need to have prepared anything, and you do not need to start at the beginning. In the last ten minutes ${he} will set out the options you have, so you leave with something concrete even if nothing is resolved.</p>
@@ -118,6 +128,8 @@ const livePTicket=function(tk){
   <div class="grid g2"><div class="card"><h3>What the system stored</h3>${rows}</div>
    <div class="card stack"><h3>What ${esc(first)} receives</h3><p class="small">A booking called <b>${esc(d.id)}</b> with the time and a per-booking video link (never a standing personal room). ${d.camOff?'<b>Camera off</b>, so stay on camera yourself unless asked otherwise. ':''}${d.trainee==='yes'?'A trainee may sit in silently. ':'No trainee. '}Nothing about the matter, and nothing that says who you are.</p>
     <h3 style="margin-top:.6rem">Change your mind</h3>${ask?`<div class="callout"><b class="t">Cancel this booking?</b>You do not have to give a reason, and nobody will ask.<div class="row" style="margin-top:.6rem"><button class="btn danger sm" data-act="cancelTicket" data-t="${esc(tk)}">Yes, cancel it</button><button class="btn sm quiet" data-act="keepTicket">Keep it</button></div></div>`:`<div class="row"><button class="btn sm" data-act="reschedTicket" data-t="${esc(tk)}">Choose another time</button><button class="btn sm danger" data-act="askCancel" data-id="${esc(d.id)}">Cancel</button></div>`}</div></div></div>`};
+LACT.removeEmail=async a=>{const tk=a.dataset.t;a.disabled=true;
+  try{const j=await api('/ticket/remove-email',{token:tk});LV.tk[tk]={s:'ok',d:j.ticket,notice:'Your email address has been removed. Your booking is unchanged, and your ticket link still works.'};render()}catch(e){a.disabled=false;modal('<p>'+esc(e.message)+'</p>')}};
 LACT.retryTicket=a=>{LV.tk[a.dataset.t]=undefined;render()};
 LACT.cancelTicket=async a=>{const tk=a.dataset.t;a.disabled=true;
   try{const j=await api('/ticket/cancel',{token:tk});LV.tk[tk]={s:'ok',d:j.ticket};S.flow.confirmCancel=null;render()}catch(e){a.disabled=false;modal('<p>'+esc(e.message)+'</p>')}};

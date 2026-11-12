@@ -11,7 +11,8 @@ let passed = 0, failed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ ' + name); } catch (e) { failed++; console.log('  ✘ ' + name + '\n      ' + String(e && e.message || e).split('\n').slice(0, 3).join('\n      ')); } }
 
 (async () => {
-  const server = createServer({ dbPath: ':memory:', quiet: true });
+  const sentMail = [];
+  const server = createServer({ dbPath: ':memory:', quiet: true, mailer: { send: async m => { sentMail.push(m); } } });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   server.db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)").run(D.hashPassword('project manager pass'), Date.now());
@@ -76,6 +77,42 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
   await test('cancelling releases the time', async () => {
     await v.click('[data-act=askCancel]'); await v.click('[data-act=cancelTicket]'); await v.waitForSelector('text=This booking was cancelled.');
     assert.equal(server.db.prepare("SELECT COUNT(*) n FROM contacts WHERE state='booked'").get().n, 0);
+  });
+
+  const toConfirm = async (p, root) => { await p.goto(root + '#book'); await p.click('[data-act=door][data-d=browse]'); await p.click('[data-act=choose] >> nth=0'); await p.click('[data-act=conn][data-a=none]'); await p.click('.slot >> nth=0'); await p.waitForSelector('text=Check and confirm'); };
+
+  await test('optional email: the card is offered, a bad address is refused, a good one is masked on the ticket, emailed, and removable', async () => {
+    const e = await newPage(); await toConfirm(e, base);
+    assert.ok(await e.locator('text=Want it by email too?').count() > 0);
+    assert.ok(await e.locator('#d-cplain').count() === 0 && await e.locator('input[data-model="flow.d.cplain"]').isChecked(), 'plain subject line is on by default');
+    await e.check('input[name=tr][value=no]');
+    await e.fill('#d-cemail', 'not-an-address'); await e.click('[data-act=book]'); await e.waitForSelector('text=does not look like an email');
+    assert.equal(server.db.prepare("SELECT COUNT(*) n FROM contacts WHERE state='booked'").get().n, 0, 'nothing was booked');
+    await e.fill('#d-cname', 'Hari'); await e.fill('#d-cemail', 'hari@example.org'); await e.click('[data-act=book]');
+    await e.waitForURL(/#ticket\//); await e.waitForSelector('text=You are booked.');
+    assert.ok(await e.locator('text=h***@example.org').count() > 0, 'masked address shown');
+    assert.ok(await e.locator('text=Remove my email address').count() > 0);
+    for (let i = 0; i < 20 && !sentMail.length; i++) await e.waitForTimeout(100);
+    assert.equal(sentMail.length, 1); assert.equal(sentMail[0].subject, 'Your appointment'); assert.equal(sentMail[0].to, 'hari@example.org');
+    assert.ok(sentMail[0].text.includes('/#ticket/'));
+    await e.click('[data-act=removeEmail]'); await e.waitForSelector('text=email address has been removed');
+    assert.equal(await e.locator('text=Remove my email address').count(), 0);
+    assert.equal(server.db.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0);
+    assert.ok(await e.locator('text=You are booked.').count() > 0, 'the booking itself is untouched');
+  });
+
+  await test('the morning-after link (#again/<person>) lands on that person\'s times and carries nothing', async () => {
+    const a = await newPage(); await a.goto(base + '#again/o1'); await a.waitForSelector('text=Choose a time with');
+    assert.equal(await a.evaluate(() => location.hash), '#book'); assert.ok(await a.locator('.slot').count() > 0);
+    const b = await newPage(); await b.goto(base + '#again/nobody'); await b.waitForSelector('text=not taking new bookings');
+  });
+
+  await test('with email switched off the card is not offered at all, and the wording stays true', async () => {
+    const s2 = createServer({ dbPath: ':memory:', quiet: true }); await new Promise(r => s2.listen(0, '127.0.0.1', r));
+    const b2 = 'http://127.0.0.1:' + s2.address().port + '/', n = await newPage(); await toConfirm(n, b2);
+    assert.equal(await n.locator('#d-cemail').count(), 0); assert.ok(await n.locator('text=Nothing to type').count() > 0);
+    await n.goto(b2 + '#privacy'); assert.ok(!/encrypted/i.test(await n.locator('main').innerText()));
+    s2.close();
   });
 
   await test('the survey and the concern form work and refuse contact details', async () => {
