@@ -132,6 +132,17 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await admin.waitForSelector('#ivlink'); inviteLink = await admin.inputValue('#ivlink'); assert.match(inviteLink, /#join\/[\w-]{20,}/);
   });
 
+  await test('Options tab: the survey and mentor switches are listed; choices not built yet are shown but disabled', async () => {
+    await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding'); await admin.click('#adt-options');
+    await admin.waitForSelector('text=Survey after the conversation');
+    assert.ok(await admin.locator('input[name=opt-survey_variant][value=ten]').isChecked());
+    assert.ok(await admin.locator('input[name=opt-survey_variant][value=spec]').isDisabled());
+    assert.ok(await admin.locator('input[name=opt-mentor_tiers][value=off]').isChecked());
+    assert.ok(await admin.locator('input[name=opt-mentor_tiers][value=on]').isDisabled());
+    assert.equal(await admin.locator('text=Not available yet').count(), 2);
+    await admin.click('input[name=opt-survey_variant][value=ten]'); await admin.waitForSelector('text=Saved. The change is live.');
+  });
+
   const o = await newPage(390, 800);
   await test('the invited ombuds completes the wizard on a phone-sized screen and submits', async () => {
     await o.goto(inviteLink); await o.waitForSelector('text=Welcome, Gopāla');

@@ -1,0 +1,42 @@
+'use strict';
+/* Organisation-wide options that the Project Manager can switch, kept in one small table.
+   Each option lists its values; a value marked available:false is shown but cannot be chosen until that feature is built.
+   Add a new option here and it appears in the Options tab with no other change. */
+const DEFS = {
+  survey_variant: {
+    label: 'Survey after the conversation',
+    help: 'Which survey visitors are asked to complete. Both are anonymous and never linked to a booking.',
+    def: 'ten',
+    values: {
+      ten: { label: 'Ten-question Ombuds Services Survey', help: 'One survey, asked once from the visitor’s ticket page after the conversation.', available: true },
+      spec: { label: 'Specification surveys: 4 questions after the call, 15 three weeks later', help: 'The end-of-call survey and the three-week survey described in the build specification.', available: false }
+    }
+  },
+  mentor_tiers: {
+    label: 'Mentor and trainee tiers',
+    help: 'Adds the Trainee and Mentor roles, mentor assignment at onboarding, and mentor-only views (mentee conversation counts, wellbeing flags). Mentors never see case content.',
+    def: 'off',
+    values: {
+      off: { label: 'Off: ombuds, Project Manager and Director only', help: 'The service behaves exactly as it does today.', available: true },
+      on: { label: 'On: add the Trainee and Mentor tiers', help: 'Switch on once the sponsor has decided.', available: false }
+    }
+  }
+};
+
+function makeSettings(db) {
+  const getRow = db.prepare('SELECT v FROM settings WHERE k=?'), put = db.prepare('INSERT INTO settings(k,v,updated) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated');
+  const get = k => { const r = getRow.get(k); return r && DEFS[k] && DEFS[k].values[r.v] ? r.v : (DEFS[k] ? DEFS[k].def : null); };
+  return {
+    get,
+    all: () => Object.fromEntries(Object.keys(DEFS).map(k => [k, get(k)])),
+    describe: () => Object.entries(DEFS).map(([key, d]) => ({ key, label: d.label, help: d.help, value: get(key),
+      values: Object.entries(d.values).map(([v, x]) => ({ value: v, label: x.label, help: x.help, available: x.available })) })),
+    set(k, v) {
+      const d = DEFS[k]; if (!d) return { error: 'That option does not exist.' };
+      if (!d.values[v]) return { error: 'That choice does not exist.' };
+      if (!d.values[v].available) return { error: 'That choice is not available yet.' };
+      put.run(k, v, Date.now()); return { ok: true };
+    }
+  };
+}
+module.exports = { makeSettings, DEFS };

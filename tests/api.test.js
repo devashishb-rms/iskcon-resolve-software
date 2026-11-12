@@ -341,3 +341,24 @@ test('taxonomy migration: old regions and category numbers are remapped once, no
   D.migrate(db2); assert.equal(get('r1').reg, 'na', 'running it again changes nothing');
   db2.close();
 });
+
+/* ---------------- organisation-wide options ---------------- */
+test('options: defaults, admin-only, unbuilt choices refused, changes persist and show in the public config', async () => {
+  const pub = (await call('GET', '/api/auth/config')).body;
+  assert.equal(pub.survey, 'ten'); assert.equal(pub.mentorTiers, false);
+  assert.equal((await call('GET', '/api/admin/settings')).status, 401, 'no session');
+  const list = (await as('admin', 'GET', '/api/admin/settings')).body.settings;
+  assert.deepEqual(list.map(s => s.key), ['survey_variant', 'mentor_tiers']);
+  assert.equal(list[0].values.find(v => v.value === 'spec').available, false);
+  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'survey_variant', value: 'spec' })).status, 400, 'not built yet');
+  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'mentor_tiers', value: 'on' })).status, 400);
+  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'nope', value: 'x' })).status, 400);
+  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'survey_variant', value: 'ten' })).status, 200);
+  // an ombuds (non-admin) cannot change them
+  assert.equal((await call('POST', '/api/login', { email: 'o1@example.org', password: 'a much longer password' })).status, 200);
+  assert.equal((await call('POST', '/api/admin/settings', { key: 'survey_variant', value: 'ten' }, true)).status, 403);
+  await call('POST', '/api/logout', {}, true);
+  // the setting machinery itself: an available choice is stored and read back
+  const st = server.api.settings; st.set('survey_variant', 'ten');
+  assert.equal(db.prepare("SELECT v FROM settings WHERE k='survey_variant'").get().v, 'ten');
+});

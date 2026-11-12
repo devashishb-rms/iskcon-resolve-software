@@ -8,6 +8,7 @@ const G = require('./google');
 const M = require('./mail');
 const E = require('./emails');
 const C = require('./crypto');
+const SET = require('./settings').makeSettings;
 
 const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
 const COUNTER_RX = /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
@@ -23,6 +24,7 @@ function createApi(db, opts = {}) {
   const ref = D.loadReference();
   const REGION_IDS = new Set(ref.REGIONS.map(r => r.id)), LANG_IDS = new Set(Object.keys(ref.LANGS)), HEARD = new Set(ref.HEARD);
   const q = (sql) => db.prepare(sql);
+  const settings = SET(db);
   const mailer = M.createMailer(opts.mailer);                 // null when email is not set up
   const box = C.makeBox(C.loadKey(opts.dbPath));              // encrypts the optional name and email
 
@@ -381,6 +383,12 @@ function createApi(db, opts = {}) {
   route('POST', '/api/admin/pause', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r || r.status !== 'live') throw bad('Only a live ombuds can be paused.'); q("UPDATE staff SET status='paused' WHERE id=?").run(r.id); return { ok: true }; });
   route('POST', '/api/admin/resume', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r || r.status !== 'paused') throw bad('Only a paused ombuds can be resumed.'); q("UPDATE staff SET status='live' WHERE id=?").run(r.id); return { ok: true }; });
 
+  /* Organisation-wide options (survey choice, mentor tiers). Only the Project Manager and Director can read or change them. */
+  route('GET', '/api/admin/settings', req => { requireAdmin(req); return { settings: settings.describe() }; });
+  route('POST', '/api/admin/settings', (req, b) => { requireAdmin(req);
+    const r = settings.set(String(b.key || ''), String(b.value || '')); if (r.error) throw bad(r.error);
+    return { settings: settings.describe() }; });
+
   route('GET', '/api/admin/coverage', req => { requireAdmin(req);
     const live = q("SELECT * FROM staff WHERE role='ombuds' AND status='live'").all().map(D.toOmbuds);
     const tally = (list, f) => { const m = {}; list.forEach(o => f(o).forEach(k => { m[k] = (m[k] || 0) + 1; })); return m; };
@@ -414,7 +422,7 @@ function createApi(db, opts = {}) {
     finalizeJoin(r, c.value, avail, D.hashPassword(pw), null, ctx); return { ok: true }; });
 
   /* --- Google --- */
-  route('GET', '/api/auth/config', () => ({ google: G.configured(), mail: !!mailer }));
+  route('GET', '/api/auth/config', () => ({ google: G.configured(), mail: !!mailer, survey: settings.get('survey_variant'), mentorTiers: settings.get('mentor_tiers') === 'on' }));
   const joinErr = (msg, tk) => ({ __redirect: '/#join/' + encodeURIComponent(tk || '') + '?e=' + encodeURIComponent(msg) });
   route('GET', '/api/auth/google/start', (req, b, ctx) => {
     if (!G.configured()) throw bad('Google sign-in is not set up yet.');
@@ -470,7 +478,7 @@ function createApi(db, opts = {}) {
     }
     return fn(req, body, ctx, res);
   }
-  return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer };
+  return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer, settings };
 }
 
 function readJson(req) {

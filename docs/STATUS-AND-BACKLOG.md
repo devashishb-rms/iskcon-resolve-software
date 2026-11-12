@@ -57,7 +57,7 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 3. ~~Test and deploy~~ **DONE 12 Nov 17:37.** Backup taken first (`/var/lib/iskcon-resolve/backups/pre-taxonomy-202611121736.db`), deployed, migration ran (user_version 2), checked read-only. Production now = commit 8338642. Email card hidden until SMTP is configured.
 
 **Then, in this order**
-4. Shared **settings table + Options tab** in the admin panel (holds the survey switch and the mentor-tier switch).
+4. ~~Shared **settings table + Options tab**~~ **DONE 12 Nov (commit below, not yet deployed)**; two options listed (survey variant, mentor tiers), unbuilt choices shown disabled:  in the admin panel (holds the survey switch and the mentor-tier switch).
 5. **Surveys: both variants**, switchable (current 10-question; spec's 4 end-of-call + 15 three-week). Needs the 19 questions.
 6. **Live records:** cases and conversations tables, the 4-step closing form, mentor prompt at conversation 3, risk rule (triggers nothing), wellbeing flag, notes-destroyed confirmation, "same visitor" linking.
 7. **Live reports:** capacity dashboard, funnel review, annual report with suppression below five enforced in the query, safe report views (no ombuds_id, no exact dates), "what the report can never say".
