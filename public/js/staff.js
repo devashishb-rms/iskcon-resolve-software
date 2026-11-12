@@ -296,7 +296,6 @@ ACT.smallQ=()=>{const cs=closedWin();let best=null;CATS.forEach((c,i)=>REP_REGIO
   if(best)S.staff.qrvw={cat:String(best[0]),reg:best[1],vc:''};S.staff.qres=queryReport(S.staff.qrvw);render()};
 
 /* ---------- Inboxes (1.7) ---------- */
-const CCAT=['Manner of the conversation','Boundaries','Confidentiality concern','Other'];
 function sInbox(){
   const cc=S.inboxes.conc,T_=S.tally;
   const msg=m=>m.gone?`<div class="card flat small muted"><b>${esc(m.from)}</b> — message deleted. One category recorded.</div>`:

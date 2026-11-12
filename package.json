@@ -10,12 +10,15 @@
     "test:api": "node --test tests/api.test.js",
     "test:live": "node tests/live.e2e.js",
     "test:install": "npx playwright install chromium",
-    "create-user": "node scripts/create-user.js"
+    "create-user": "node scripts/create-user.js",
+    "test:a11y": "node tests/a11y.js",
+    "test:perf": "node tests/perf.js"
   },
   "engines": {
     "node": ">=22.13"
   },
   "devDependencies": {
+    "axe-core": "^4.14.0",
     "playwright": "^1.48.0"
   }
 }

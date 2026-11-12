@@ -88,6 +88,8 @@ const isTicket=r=>r.startsWith('ticket/');
 function route(){const h=(location.hash||'#home').slice(1);return h||'home'}
 function go(r){if(location.hash!=='#'+r)location.hash='#'+r;render()}   // draw now; the hashchange that follows redraws the same page
 function isStaff(r){return r.startsWith('staff')}
+/* Screen-reader outline: a heading level may only go one deeper than the one before it. Where the design jumps (a small card title straight under the page title), announce the level it should be; the look does not change. */
+function fixHeadings(){let prev=0;document.querySelectorAll('#app h1,#app h2,#app h3,#app h4,#app h5,#app h6').forEach(h=>{h.removeAttribute('aria-level');let l=+h.tagName[1];if(prev&&l>prev+1){l=prev+1;h.setAttribute('aria-level',l)}prev=l})}
 function render(){
   const r=route(); const app=$('#app'); if(!app)return;
   const me=r==='me', vis=!isStaff(r)&&!me;
@@ -98,7 +100,7 @@ function render(){
     app.innerHTML=siteView(r);
   } else app.innerHTML=staffView(r);
   if(S.inspector)paintInspector();
-  paintModal();
+  paintModal();fixHeadings();
   document.title='ISKCON Resolve Prototype';
 }
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});

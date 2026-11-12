@@ -472,7 +472,8 @@ function createApi(db, opts = {}) {
     q('UPDATE staff SET excl_declared=? WHERE id=?').run(Date.now(), u.id); return { ok: true, at: Date.now() }; });
 
   /* --- Google --- */
-  route('GET', '/api/auth/config', () => ({ google: G.configured(), mail: !!mailer, survey: settings.get('survey_variant'), mentorTiers: settings.get('mentor_tiers') === 'on' }));
+  const publicConfig = () => ({ google: G.configured(), mail: !!mailer, survey: settings.get('survey_variant'), mentorTiers: settings.get('mentor_tiers') === 'on' });
+  route('GET', '/api/auth/config', () => publicConfig());
   const joinErr = (msg, tk) => ({ __redirect: '/#join/' + encodeURIComponent(tk || '') + '?e=' + encodeURIComponent(msg) });
   route('GET', '/api/auth/google/start', (req, b, ctx) => {
     if (!G.configured()) throw bad('Google sign-in is not set up yet.');
@@ -530,7 +531,7 @@ function createApi(db, opts = {}) {
     }
     return fn(req, body, ctx, res);
   }
-  return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer, settings };
+  return { handle, purge, HttpError, count, runMail, mailEnabled: !!mailer, settings, publicConfig };
 }
 
 function readJson(req, max = 64 * 1024) {

@@ -31,6 +31,7 @@ const VISITOR_CATS=['Top leadership','Middle leadership','Temple devotees / init
 const SERVICES=['Information provided','Coaching','Shuttle diplomacy','Facilitated dialogue','Referral','Formal process','Listening (no option chosen)','Referred to the Child Protection Office'];
 /* Perceived or stated adverse impacts: optional, taken from the NASA tracker you attached. */
 const IMPACTS=['Acute emotional health (increased stress, lowered morale)','Elevated emotional health (e.g. high stress, anxiety, depression)','Physical health (e.g. sleep, high blood pressure, panic attacks)','Damaging professional reputation','Impact on the organization’s reputation or relationships','Reduced engagement, effectiveness or service','Less team interaction, active avoidance','Seeking outside employment or leaving','Increased absenteeism','Impeding the mission (work not getting done)','Significant or unnecessary delay','Excessive time required by senior leaders','Work process or delivery (e.g. quality, delays)'];
+const CCAT=['Manner of the conversation','Boundaries','Confidentiality concern','Other'];
 const HEARD=['A friend','A temple leader','Someone who refers people (counsellor, teacher)','Social media','A web search','Other'];
 const TOPIC_EXCL=['Sexual harassment/assault','Initiation-related concerns/blocking initiation','GBC/Regional/Temple authority issues','Financial dealings','Criminal activity'];
 /* The Ombuds Services Survey (the Google Form you linked), question for question. Sent after the conversation. */

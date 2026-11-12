@@ -35,12 +35,17 @@ async function refreshPanel(){try{await loadPanel()}catch(e){LV.loadErr=e.messag
 
 async function liveStart(){
   const app=$('#app');app.innerHTML='<div class="wrap" style="padding:3rem 0"><p class="muted" role="status">Loading…</p></div>';
-  try{await api('/health');LIVE=true}catch(e){LIVE=false;render();return}
+  /* One small request decides everything the first screen needs (and doubles as the "is the server there?" check). The panel, which only the
+     booking pages need, is fetched in the same breath for those pages and in the background for all the others. */
+  const needsPanel=!/^(home|how|think|serve|contact|urgent|privacy|stories|signin|me|admin|survey|ticket\/|join\/)/.test(route());
+  let cf;
+  try{const m=document.querySelector('meta[name="resolve-config"]');cf=m?JSON.parse(m.content):await api('/auth/config');LIVE=true}catch(e){LIVE=false;render();return}
+  LV.google=cf.google;LV.mail=cf.mail;
   document.body.classList.add('live');
   try{S.device.surveyDone=JSON.parse(localStorage.getItem('rs_sv')||'{}')}catch(e){}
-  await refreshPanel();
-  try{const cf=await api('/auth/config');LV.google=cf.google;LV.mail=cf.mail}catch(e){}
   liveCount('s_arrive');
+  const pnl=refreshPanel();
+  if(needsPanel)await pnl;else pnl.then(()=>{if(/^book/.test(route())||LV.panelLate)render()});
   render();
 }
 
@@ -54,7 +59,7 @@ render=function(){
   const staff=r==='signin'||r==='me'||r==='admin'||r.startsWith('join/')||r.startsWith('staff');
   if(S.flow&&['conn','time','confirm'].includes(S.flow.step)&&!OM[S.flow.ombudsId])S.flow.step='pick';
   app.innerHTML=staff?liveStaffView(r):siteView(r);
-  paintModal();
+  paintModal();fixHeadings();
   document.title=(isTicket(r)?'Your ticket':(TITLES[r]||'ISKCON Resolve'))+(r==='home'?'':' · ISKCON Resolve');
   if(LV.lastRoute!==r){LV.lastRoute=r;const h=app.querySelector('h1');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}
   else if(LV.focusId){const el=document.getElementById(LV.focusId);if(el)el.focus()}
@@ -171,7 +176,7 @@ async function loadMe(){
   if(LV.me&&LV.me.role==='ombuds'){await Promise.all([loadBookings(),loadAvail(),loadProfile()])}
   render()}
 async function loadBookings(){try{LV.bk=await api('/me/bookings')}catch(e){LV.bk=null;LV.msg=e.message}}
-async function loadAvail(){try{const j=await api('/me/availability');LV.av={tpl:clone(j.tpl||{}),ovr:clone(j.ovr||{}),off:j.off,tz:j.tz,limit:j.limit||3,next:j.nextSlots||[]};LV.avDirty=false}catch(e){LV.av=null}}
+async function loadAvail(){try{const j=await api('/me/availability');LV.av={tpl:deepCopy(j.tpl||{}),ovr:deepCopy(j.ovr||{}),off:j.off,tz:j.tz,limit:j.limit||3,next:j.nextSlots||[]};LV.avDirty=false}catch(e){LV.av=null}}
 
 function signinView(){const s=LV.signin;
   return `<div class="stack-lg" style="max-width:460px;margin-inline:auto"><div><h1>Ombuds sign in</h1><p class="muted">For ombuds and the Project Manager. Visitors never sign in: their ticket link is all they need.</p></div>

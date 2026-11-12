@@ -22,6 +22,30 @@ const headersFor = live => ({
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
 });
 const LIVE_META = '<meta name="resolve-live" content="1">';
+const zlib = require('zlib');
+const gzCache = new Map();   // compressed copy of each text file, rebuilt when the file changes
+/* Live mode only: the page's separate scripts are combined into one file, served at /app.js?v=<hash>, and marked cacheable for a year
+   (the hash changes whenever any file changes). That turns about 14 requests into 3 on a first visit and none for the scripts on a repeat visit.
+   No build step: it is computed from the files as they are, and plain static mode is untouched. */
+const crypto = require('crypto');
+let bundleCache = null;
+function liveBundle() {
+  const indexFile = path.join(ROOT, 'index.html'), srcs = [];
+  const html = fs.readFileSync(indexFile, 'utf8');
+  const DEMO_ONLY = new Set(['js/staff.js', 'js/ombuds.js']);   // the "Behind the scenes" console and the phone demo: not used when the service is live
+  html.replace(/<script src="(js\/[\w.-]+\.js)"><\/script>/g, (m, s) => { if (!DEMO_ONLY.has(s)) srcs.push(s); return m; });
+  const stamps = [indexFile, ...srcs.map(s => path.join(ROOT, s)), path.join(ROOT, 'css', 'styles.css')].map(f => fs.statSync(f).mtimeMs).join(',');
+  if (bundleCache && bundleCache.stamps === stamps) return bundleCache;
+  const js = Buffer.from(srcs.map(s => fs.readFileSync(path.join(ROOT, s), 'utf8')).join('\n;\n'));
+  const jsHash = crypto.createHash('sha1').update(js).digest('hex').slice(0, 10);
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'styles.css')), cssHash = crypto.createHash('sha1').update(css).digest('hex').slice(0, 10);
+  let first = true;
+  const page = html.replace(/<script src="js\/[\w.-]+\.js"><\/script>\n?/g, () => { if (!first) return ''; first = false; return `<script src="app.js?v=${jsHash}"></script>\n`; })
+    .replace('<link rel="stylesheet" href="css/styles.css">', `<link rel="stylesheet" href="css/styles.css?v=${cssHash}">`)
+    .replace('<head>', '<head>' + LIVE_META);
+  return (bundleCache = { stamps, js, page: Buffer.from(page), jsHash });
+}
+const compressible = type => /^(text\/|application\/(javascript|json)|image\/svg)/.test(type);
 
 function createServer(opts = {}) {
   const live = !!opts.dbPath;
@@ -65,18 +89,33 @@ function createServer(opts = {}) {
       res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end('Method not allowed');
     }
     let rel = pathname;
+    if (live && rel === '/app.js') {
+      const b = liveBundle(), enc = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      let body = b.js, h = {};
+      if (enc) { let g = gzCache.get('app:' + b.jsHash); if (!g) { g = zlib.gzipSync(b.js, { level: 9 }); gzCache.set('app:' + b.jsHash, g); } body = g; h = { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' }; }
+      res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Content-Length': body.length, 'Cache-Control': 'public, max-age=31536000, immutable', ...h, ...HEADERS });
+      return req.method === 'HEAD' ? res.end() : res.end(body);
+    }
     if (rel.endsWith('/')) rel += 'index.html';
     const file = path.normalize(path.join(ROOT, rel));
     if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...HEADERS }); return res.end('Not found'); }
       const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+      const wantsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && compressible(type) && st.size > 600;
+      const send = (buf, gzKey) => {
+        let body = buf, enc = {};
+        if (wantsGzip) { let g = gzKey && gzCache.get(gzKey); if (!g) { g = zlib.gzipSync(buf, { level: 9 }); if (gzKey) gzCache.set(gzKey, g); } body = g; enc = { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' }; }
+        res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'no-cache', ...enc, ...HEADERS });
+        return req.method === 'HEAD' ? res.end() : res.end(body);
+      };
       if (live && path.basename(file) === 'index.html') {
         // tell the page it is being served with an API behind it
-        const html = fs.readFileSync(file, 'utf8').replace('<head>', '<head>' + LIVE_META), buf = Buffer.from(html);
-        res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'no-cache', ...HEADERS });
-        return req.method === 'HEAD' ? res.end() : res.end(buf);
+        // the public settings ride along in the page itself, so the first screen needs no extra round trip
+        const b = liveBundle(), cfg = JSON.stringify(api.publicConfig());
+        return send(Buffer.from(b.page.toString('utf8').replace('<head>', `<head><meta name="resolve-config" content='${cfg}'>`)), null);
       }
+      if (wantsGzip) return send(fs.readFileSync(file), file + ':' + st.mtimeMs);
       res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-cache', ...HEADERS });
       if (req.method === 'HEAD') return res.end();
       fs.createReadStream(file).pipe(res);

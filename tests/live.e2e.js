@@ -220,7 +220,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await o.click('#tab-prof'); await o.waitForSelector('text=Preview: what a visitor reads');
     await o.setInputFiles('#photo-pf', { name: 'new.png', mimeType: 'image/png', buffer: pngBuffer() }); await o.waitForSelector('text=Photograph saved. Waiting for the Project Manager');
     await o.fill('#f-pf-bio', 'A newer introduction, long enough to pass, and written in my own words.'); await o.click('[data-act=pfSave]'); await o.waitForSelector('text=Waiting for the Project Manager').catch(async e => { throw new Error(e.message.split('\n')[0] + ' | bar: ' + (await o.locator('#pf-bar').innerText()) + ' | callout: ' + (await o.locator('.callout.bad').allInnerTexts()).join(' / ')); });
-    await o.click('#tab-sched'); await o.waitForSelector('text=Coming weeks');
+    await o.click('#tab-sched'); await o.waitForSelector('text=Coming weeks').catch(async e => { const r = await o.evaluate(async () => { try { const x = await fetch('/api/me/availability', { credentials: 'same-origin' }); return x.status + ' ' + (await x.text()).slice(0, 200); } catch (e) { return 'fetch threw ' + e.message; } }); const r2 = await o.evaluate(async () => { try { const j = await api('/me/availability'); const v = { tpl: deepCopy(j.tpl || {}), ovr: deepCopy(j.ovr || {}) }; return 'manual ok ' + typeof deepCopy + ' LV.av=' + JSON.stringify(LV.av); } catch (e) { return 'manual threw: ' + e.message + ' | ' + typeof deepCopy; } }); throw new Error('availability API says: ' + r + ' || ' + r2); });
     await o.click('[data-act=dayOff] >> nth=0'); await o.waitForSelector('text=Day off'); await o.click('[data-act=avSave]'); await o.waitForSelector('text=Saved.');
     const row = server.db.prepare("SELECT ovr FROM staff WHERE email='gopal@example.org'").get(); assert.ok(Object.keys(JSON.parse(row.ovr)).length === 1);
     const pub = await (await fetch(base + 'api/panel')).json(); assert.ok(pub.ombuds.find(x => x.name === 'Gopāla Dāsa').bio.startsWith('I taught'), 'visitors still see the approved text');
@@ -255,6 +255,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     assert.deepEqual(real, []);
   });
 
+  if (problems.length) console.log('PROBLEMS:', JSON.stringify(problems.slice(0, 6)));
   await browser.close(); server.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
