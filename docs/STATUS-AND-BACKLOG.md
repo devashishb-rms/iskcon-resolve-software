@@ -38,7 +38,7 @@ Add `?demo` to the address for the old self-contained sandbox.
 
 ## Done and tested (18 API tests, 14 live browser tests, 59 demo tests)
 - **Deployed:** anonymous booking (choose person, time, confirm), private ticket link, cancel, one-step reschedule, survey, concern form, "nothing suits" counter; the visitor intake with two optional questions and experience-ranked matching; staff sign-in (email + password); ombuds onboarding (invite, 6-step wizard, approval queue, send back, pause/resume, coverage); profile and schedule pages with per-date overrides; admin login created.
-- **Committed, NOT deployed:** server half of the optional visitor email (encrypted contact, SMTP sender, four email templates, scheduling, removal on cancel/delete/purge). Dormant until SMTP is configured.
+- **Deployed 12 Nov 17:37 (dormant until SMTP is configured):** the optional visitor email (encrypted contact, SMTP sender, four email templates, scheduling, removal on cancel/delete/purge, the confirm-screen card, masked address and remove button, `#again/<person>` link). Also the taxonomy update (13 locations, 9 categories, 8 resolution options) with its one-time migration.
 - **Written, not yet exercised against Google:** Google sign-in, Google Meet link creation, `scripts/google-auth.js`, `scripts/mail-test.js` (need the user's credentials).
 - Privacy properties are tested: no name/email/IP stored by default, token stored only as a hash, 30-day purge, no key between surveys and bookings, legal name never reaches visitors.
 
@@ -54,7 +54,7 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 **Next (the resume point)**
 1. ~~**Browser half of the optional email**~~ **DONE 12 Nov (commit ccc5555)**; originally:  (plan in `docs/RESUME-PLAN.md`, step 1): "email me my ticket" card on the confirm screen, masked address + "Remove my email" on the ticket, `#again/<ombudsId>` route, privacy wording only when email is on, live browser tests with a fake mailer.
 2. ~~**Taxonomy update**~~ **DONE 12 Nov (uncommitted until the next commit; see git log)** (RESUME-PLAN step 2): 13 locations, 9 issue categories ending in "Other" (child protection removed), 8 "handled as" options, sample ombuds remapped, one-time server migration, update old-list assertions in `tests/e2e.js`.
-3. Test suites all green (19 API, 17 live browser, 59 demo). **Remaining: take a database backup, then deploy with deploy/deploy.sh (ask the user first).** The taxonomy migration runs automatically on the first start after deploy.
+3. ~~Test and deploy~~ **DONE 12 Nov 17:37.** Backup taken first (`/var/lib/iskcon-resolve/backups/pre-taxonomy-202611121736.db`), deployed, migration ran (user_version 2), checked read-only. Production now = commit 8338642. Email card hidden until SMTP is configured.
 
 **Then, in this order**
 4. Shared **settings table + Options tab** in the admin panel (holds the survey switch and the mentor-tier switch).
