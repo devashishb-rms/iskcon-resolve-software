@@ -65,6 +65,7 @@ const ADD = {
   staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
     ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER'],
     ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER']],
+  survey: [['kind', "TEXT NOT NULL DEFAULT 'ten'"]],
   contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']]   // 1 once the ombuds has filed the end-of-conversation report
 };
 function migrate(db) {

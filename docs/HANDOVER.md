@@ -83,6 +83,7 @@ Amazon Linux 2023 on a t3.micro in `ap-southeast-2`; address `https://13-211-69-
 | Quarterly | Access review: who has a login and why (`scripts/create-user.js` can list nothing; check **Admin > The panel**); confirm backups restore (section 7); confirm nothing older than 30 days holds an exact time (`scripts/backup-check.js` prints this) |
 | Yearly | Each ombuds confirms their exclusions (a banner appears after about 11 months); the Director reviews conflict declarations |
 | Surveys / mentor tiers | **Admin > Options** (only choices that are built can be selected) |
+| Survey questions / how a matter ended | Edit `server/forms.json` (or the file named in `FORMS_FILE`), run `npm run check-forms`, redeploy, restart. The spec surveys then become selectable in **Admin > Options**, and the closing form asks "how did it end?" |
 
 ## 7. Backups and restore
 The server writes a consistent copy of the database daily into `backups/` and keeps 14. **Verify one:** `node scripts/backup-check.js` (integrity, row counts, stale-time check).

@@ -295,6 +295,23 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     assert.ok(!(await admin.locator('main').innerText()).includes('ombuds_id'));
   });
 
+  await test('the specification surveys: end-of-call and three-week pages come from the forms file, with the right wording and comment rules', async () => {
+    const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forms-')), file = path.join(dir, 'forms.json');
+    fs.writeFileSync(file, JSON.stringify({ endofcall: [{ k: 'e1', t: 'How did the conversation feel?', o: ['Calm', 'Tense'] }, { k: 'e2', t: 'Did you feel heard?', o: ['Yes', 'Partly', 'No'] }],
+      threeweek: [{ k: 't1', t: 'Three weeks on, did it help?', o: ['Yes', 'A little', 'No'] }] }));
+    const sx = createServer({ dbPath: ':memory:', quiet: true, formsFile: file }); await new Promise(r => sx.listen(0, '127.0.0.1', r)); sx.api.settings.set('survey_variant', 'spec');
+    const bx = 'http://127.0.0.1:' + sx.address().port + '/', sp = await newPage();
+    try {
+      await sp.goto(bx + '#survey'); await sp.waitForSelector('h1:has-text("How did it go?")');
+      assert.ok(await sp.locator('text=How did the conversation feel?').count() > 0); assert.equal(await sp.locator('textarea').count(), 0, 'no comment box after the call');
+      await sp.check('input[name=sv-e1][value=Calm]'); await sp.waitForSelector('text=1 of 2 answered'); await sp.click('[data-act=subSurvey]'); await sp.waitForSelector('h1:has-text("Thank you")');
+      const row = sx.db.prepare("SELECT * FROM survey WHERE kind='endofcall'").get(); assert.deepEqual(JSON.parse(row.a), { e1: 'Calm' });
+      await sp.goto(bx + '#survey3'); await sp.waitForSelector('h1:has-text("Three weeks on")'); assert.ok(await sp.locator('textarea').count() === 1, 'one optional comment at the end');
+      await sp.check('input[name=sv-t1][value="A little"]'); await sp.fill('#svc', 'It helped me think.'); await sp.click('[data-act=subSurvey]'); await sp.waitForSelector('h1:has-text("Thank you")');
+      assert.equal(sx.db.prepare("SELECT comment FROM survey WHERE kind='threeweek'").get().comment, 'It helped me think.');
+    } finally { sx.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
   await test('sign out, wrong password message, and the sign-in page offers no Google button until it is configured', async () => {
     const s = await newPage(); await s.goto(base + '#signin'); await s.fill('#si-email', 'pm@example.org'); await s.fill('#si-pw', 'wrong wrong wrong'); await s.click('button[type=submit]');
     await s.waitForSelector('text=do not match'); assert.equal(await s.locator('text=Continue with Google').count(), 0);

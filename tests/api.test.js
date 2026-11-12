@@ -109,7 +109,7 @@ test('survey and concern: anonymous, refuse contact details, store only the week
   assert.equal((await call('POST', '/api/survey', { a: {}, comment: '' })).status, 400);
   assert.equal((await call('POST', '/api/survey', { a: { q1: 'Yes', q3: 'Agree' }, comment: 'Thank you' })).status, 200);
   const row = db.prepare('SELECT * FROM survey').get();
-  assert.deepEqual(Object.keys(row).sort(), ['a', 'comment', 'id', 'week']);
+  assert.deepEqual(Object.keys(row).sort(), ['a', 'comment', 'id', 'kind', 'week']);   // which survey, the answers, and the week: no key to a booking
   assert.equal((await call('POST', '/api/concern', { cat: 'Other', text: 'call +91 98765 43210' })).status, 400);
   assert.equal((await call('POST', '/api/concern', { cat: 'Other', text: 'Short note' })).status, 200);
 });
@@ -557,4 +557,51 @@ test('reports: the Director sees wellbeing figures per person; they come only fr
   db.prepare("INSERT INTO conversations(case_number,seq,ombuds_id,week,took_place,wellbeing_flag) VALUES('X-1',1,'o1',?,'yes','heavy')").run(new Date().setUTCHours(0, 0, 0, 0));
   const cap = (await (await fetch(base + '/api/admin/reports?which=capacity', { headers: { Cookie: ck } })).json()).capacity;
   const p = cap.people.find(x => x.id === 'o1'); assert.ok(p.wellbeing && p.wellbeing.heavy >= 1);
+});
+
+/* ---------------- the specification's surveys and ended_as, supplied as data (server/forms.json) ---------------- */
+test('forms file: validated strictly; the spec surveys become selectable only when both lists are filled; answers are checked per survey', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), { validate } = require('../server/forms');
+  // validation
+  assert.ok(validate({ endofcall: [{ k: '1x', t: 'Q', o: ['a'] }] }).problems.length >= 3, 'bad id, short text, one choice');
+  assert.ok(validate({ ended_as: [{ v: 'a', l: 'A' }] }).problems.some(p => /five/.test(p)), 'ended_as must be exactly five when given');
+  assert.deepEqual(validate({ endofcall: [], threeweek: [], ended_as: [] }).problems, []);
+  const good = { endofcall: [{ k: 'e1', t: 'How did the conversation feel?', o: ['Calm', 'Tense'] }, { k: 'e2', t: 'Were you heard?', o: ['Yes', 'Partly', 'No'] }],
+    threeweek: [{ k: 't1', t: 'Did it help?', o: ['Yes', 'No'] }, { k: 't2', t: 'Would you come back?', o: ['Yes', 'No'] }],
+    ended_as: [['a', 'Ended as planned'], ['b', 'Visitor stopped'], ['c', 'Ombuds closed it'], ['d', 'Referred on'], ['e', 'Other']].map(([v, l]) => ({ v, l })) };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forms-')), file = path.join(dir, 'forms.json');
+  fs.writeFileSync(file, JSON.stringify({ endofcall: [], threeweek: [], ended_as: [] }));
+  const sent = [], sx = createServer({ dbPath: ':memory:', quiet: true, formsFile: file, mailer: { send: async m => { sent.push(m); } } });
+  await new Promise(r => sx.listen(0, '127.0.0.1', r)); const bx = 'http://127.0.0.1:' + sx.address().port;
+  const J = async (method, p, body, hdr) => { const r = await fetch(bx + p, { method, headers: { 'Content-Type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  try {
+    // empty file: spec not available; the ten-question survey works with checked answers
+    const descr = () => sx.api.settings.describe().find(s => s.key === 'survey_variant').values.find(v => v.value === 'spec');
+    assert.equal(descr().available, false); assert.match(descr().waiting, /Waiting/); assert.equal(sx.api.settings.set('survey_variant', 'spec').error, 'That choice is not available yet.');
+    assert.equal((await J('GET', '/api/auth/config')).body.survey, 'ten');
+    assert.equal((await J('POST', '/api/survey', { a: { q1: 'Yes', q3: 'Not an option' } })).status, 200, 'the valid answer is kept');
+    assert.deepEqual(JSON.parse(sx.db.prepare("SELECT a FROM survey WHERE kind='ten'").get().a), { q1: 'Yes' }, 'an answer that is not one of the choices is dropped');
+    assert.equal((await J('POST', '/api/survey', { a: { q3: 'Not an option' } })).status, 400);
+    assert.equal((await J('POST', '/api/survey', { kind: 'endofcall', a: { e1: 'Calm' } })).status, 409, 'not the active survey');
+    // the file is filled in: it takes effect without a restart
+    fs.writeFileSync(file, JSON.stringify(good)); fs.utimesSync(file, new Date(), new Date(Date.now() + 2000));
+    assert.equal(descr().available, true);
+    assert.equal(sx.api.settings.set('survey_variant', 'spec').ok, true);
+    const cfg = (await J('GET', '/api/auth/config')).body; assert.equal(cfg.survey, 'spec'); assert.equal(cfg.surveys.endofcall.length, 2); assert.equal(cfg.surveys.threeweek.length, 2);
+    assert.equal((await J('POST', '/api/survey', { kind: 'endofcall', a: { e1: 'Calm', e2: 'Maybe' }, comment: 'a comment that must be ignored' })).status, 200);
+    const eoc = sx.db.prepare("SELECT * FROM survey WHERE kind='endofcall'").get(); assert.deepEqual(JSON.parse(eoc.a), { e1: 'Calm' }); assert.equal(eoc.comment, null, 'the short survey has no comment box');
+    assert.equal((await J('POST', '/api/survey', { kind: 'threeweek', a: { t1: 'Yes' }, comment: 'It helped.' })).status, 200);
+    assert.equal(sx.db.prepare("SELECT comment FROM survey WHERE kind='threeweek'").get().comment, 'It helped.');
+    assert.equal((await J('POST', '/api/survey', { kind: 'ten', a: { q1: 'Yes' } })).status, 409, 'the ten-question survey is switched off');
+    assert.equal((await J('POST', '/api/survey', { kind: 'threeweek', a: { t1: 'Yes' }, comment: 'write me at a@b.org' })).status, 400, 'contact details are still refused');
+    // the three-week email: skipped unless the spec surveys are active, and it links to its own page
+    const E = require('../server/emails'), mail = E.threeweek({ origin: 'https://x.test', ombuds: { id: 'o1', name: 'A', g: 'm', off: 0 }, plain: true });
+    assert.ok(mail.text.includes('https://x.test/#survey3'));
+    // ended_as: asked on the closing form as soon as the five are supplied
+    const o = sx.db.prepare("SELECT * FROM staff WHERE id='o1'").get(); assert.ok(o);
+    sx.db.prepare("UPDATE staff SET email='o1x@example.org', pass=? WHERE id='o1'").run(D.hashPassword('another long phrase'));
+    const lg = await fetch(bx + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'o1x@example.org', password: 'another long phrase' }) });
+    const ck = lg.headers.get('set-cookie').split(';')[0];
+    const rec = await (await fetch(bx + '/api/me/records', { headers: { Cookie: ck } })).json(); assert.equal(rec.endedAs.length, 5); assert.equal(rec.endedAs[0][0], 'a');
+  } finally { sx.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -14,7 +14,8 @@
     "test:a11y": "node tests/a11y.js",
     "test:perf": "node tests/perf.js",
     "backup-check": "node scripts/backup-check.js",
-    "test:scripts": "node --test tests/scripts.test.js"
+    "test:scripts": "node --test tests/scripts.test.js",
+    "check-forms": "node scripts/check-forms.js"
   },
   "engines": {
     "node": ">=22.13"

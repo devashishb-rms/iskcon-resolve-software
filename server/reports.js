@@ -52,7 +52,7 @@ function annual(db, ref, year) {
 }
 
 function surveyOutcomes(db) {
-  const rows = db.prepare('SELECT a FROM survey').all().map(r => { try { return JSON.parse(r.a); } catch (e) { return {}; } }), n = rows.length;
+  const rows = db.prepare("SELECT a FROM survey WHERE kind='ten'").all().map(r => { try { return JSON.parse(r.a); } catch (e) { return {}; } }), n = rows.length;
   if (n < MIN) return { responses: publishN(n), available: false };
   const pct = (k, yes) => { const v = rows.map(r => r[k]).filter(Boolean), c = v.filter(x => yes.includes(x)).length; return v.length >= MIN ? Math.round(100 * c / v.length) : WITHHELD; };
   return { responses: n, available: true, trustConfidentiality: pct('q2', ['Yes']), timelyAppointment: pct('q1', ['Yes']), wouldReturn: pct('q5', ['Agree', 'Strongly agree']), treatedWithRespect: pct('q3', ['Agree', 'Strongly agree']) };

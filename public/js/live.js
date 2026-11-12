@@ -37,10 +37,10 @@ async function liveStart(){
   const app=$('#app');app.innerHTML='<div class="wrap" style="padding:3rem 0"><p class="muted" role="status">Loading…</p></div>';
   /* One small request decides everything the first screen needs (and doubles as the "is the server there?" check). The panel, which only the
      booking pages need, is fetched in the same breath for those pages and in the background for all the others. */
-  const needsPanel=!/^(home|how|think|serve|contact|urgent|privacy|stories|signin|me|admin|survey|ticket\/|join\/)/.test(route());
+  const needsPanel=!/^(home|how|think|serve|contact|urgent|privacy|stories|signin|me|admin|survey|survey3|ticket\/|join\/)/.test(route());
   let cf;
   try{const m=document.querySelector('meta[name="resolve-config"]');cf=m?JSON.parse(m.content):await api('/auth/config');LIVE=true}catch(e){LIVE=false;render();return}
-  LV.google=cf.google;LV.mail=cf.mail;
+  LV.google=cf.google;LV.mail=cf.mail;LV.survey=cf.survey||'ten';LV.surveys=cf.surveys||null;
   document.body.classList.add('live');
   try{S.device.surveyDone=JSON.parse(localStorage.getItem('rs_sv')||'{}')}catch(e){}
   liveCount('s_arrive');
@@ -51,7 +51,7 @@ async function liveStart(){
 
 /* ---------- drawing ---------- */
 const _render=render;
-const TITLES={admin:'Onboarding (admin)',home:'ISKCON Resolve',book:'Book a conversation',how:'How it works',think:'Work out your options',serve:'Serve as an ombuds',contact:'Contact',urgent:'Urgent help',privacy:'Privacy, in plain words',stories:'Stories',survey:'Survey',signin:'Ombuds sign in',me:'Your workspace'};
+const TITLES={survey3:'Three weeks on',admin:'Onboarding (admin)',home:'ISKCON Resolve',book:'Book a conversation',how:'How it works',think:'Work out your options',serve:'Serve as an ombuds',contact:'Contact',urgent:'Urgent help',privacy:'Privacy, in plain words',stories:'Stories',survey:'Survey',signin:'Ombuds sign in',me:'Your workspace'};
 render=function(){
   if(!LIVE)return _render();
   const full=route(),r=full.split('?')[0],app=$('#app');if(!app)return;LV.qs=new URLSearchParams(full.split('?')[1]||'');
@@ -118,7 +118,7 @@ const livePTicket=function(tk){
   if(d.state==='cancelled')return `<div class="stack-lg" style="max-width:640px">${notice}<h1>This booking was cancelled.</h1><p>The time has been released. Nothing else was kept.</p><div class="row"><button class="btn primary" data-act="reschedTicket" data-t="${esc(tk)}" data-new="1">Choose another time with ${esc(first)}</button><a class="btn" href="#book">Start again</a></div></div>`;
   if(d.state==='held'||d.state==='done'){const done=surveyDone(tk);
     return `<div class="stack-lg" style="max-width:700px"><div><h1>After the conversation</h1><p class="muted">During the hour the system does nothing: no recording, no transcript, no AI note-taker.</p></div>
-    <div class="card stack"><h2>${done?'Thank you for the survey':'How did it go?'}</h2>${done?'<p>Your answers were added with nothing that links them to you or to this booking.</p>':`<p>Ten short questions, about two minutes. Nobody can tell which answers are yours.</p><div class="row"><button class="btn primary" data-act="openSurvey" data-t="${esc(tk)}">Take the survey</button></div>`}</div>
+    <div class="card stack"><h2>${done?'Thank you for the survey':'How did it go?'}</h2>${done?'<p>Your answers were added with nothing that links them to you or to this booking.</p>':`<p>${LV.survey==='spec'?'A few short questions, about a minute.':'Ten short questions, about two minutes.'} Nobody can tell which answers are yours.</p><div class="row"><button class="btn primary" data-act="openSurvey" data-t="${esc(tk)}">Take the survey</button></div>`}</div>
     <div class="card stack"><h2>Speak with ${esc(first)} again</h2><p>You will not have to explain anything twice, and you can come back as often as is useful. This is a new booking. The system cannot link it to this one, so tell ${esc(first)} you have spoken before.</p><div class="row"><button class="btn" data-act="reschedTicket" data-t="${esc(tk)}" data-new="1">Book another conversation</button></div></div>
     <div class="card stack"><h2>Delete this ticket now</h2><p class="small">It will stop working. If you would like it gone before the 30 days are up, this removes the ticket and the exact time at once.</p><div class="row"><button class="btn danger sm" data-act="deleteTicket" data-t="${esc(tk)}">Delete my ticket</button></div></div></div>`}
   const link=ticketUrl(tk),ics='data:text/calendar;charset=utf-8,'+encodeURIComponent(icsLive(d,tk)),ask=S.flow.confirmCancel===d.id,until=d.slot-Date.now();
@@ -151,7 +151,7 @@ LACT.reschedTicket=a=>{const tk=a.dataset.t,e=LV.tk[tk];if(!e||e.s!=='ok')return
 LACT.subSurvey=async()=>{const sv=S.sv,n=Object.keys(sv.a).length,cm=(sv.comment||'').trim();
   if(!n&&!cm){sv.err='Please answer at least one question.';render();return}
   if(PII_RX.test(cm)){sv.err='Your comment looks like it contains an email address or a phone number. Please remove it: this survey is anonymous and we do not want to hold contact details.';render();return}
-  try{await api('/survey',{a:sv.a,comment:cm});if(sv.ticket)markSurvey(sv.ticket);sv.done=true;sv.a={};sv.comment='';sv.err='';render();window.scrollTo(0,0)}
+  try{await api('/survey',{a:sv.a,comment:sv.kind==='endofcall'?'':cm,kind:sv.kind});if(sv.ticket)markSurvey(sv.ticket);sv.done=true;sv.doneKind=sv.kind;sv.a={};sv.comment='';sv.err='';render();window.scrollTo(0,0)}
   catch(e){sv.err=e.message;render()}};
 LACT.sendConcern=async()=>{const c=S.concern;if(!c.cat){c.err='Please choose what kind of concern it is.';render();return}
   if(PII_RX.test(c.text||'')){c.err='Your message looks like it contains an email address or a phone number. Please remove it. This form is anonymous and we do not want to hold contact details.';render();return}

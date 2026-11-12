@@ -1,7 +1,7 @@
 /* ===== Visitor site ===== */
 const LOGO=`<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><circle cx="11" cy="13" r="9" fill="none" stroke="var(--brand)" stroke-width="2.5"/><circle cx="19" cy="13" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/></svg>`;
 function siteView(r){
-  const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:pSurvey};
+  const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:()=>pSurvey(),survey3:()=>pSurvey('threeweek')};
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
   const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, and they have not been reviewed by a language owner. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
   return `<header class="site"><div class="wrap bar">
@@ -234,13 +234,20 @@ ACT.again=()=>{const lang=S.flow.q.lang;S.flow=freshFlow();S.flow.q.lang=lang;re
 /* ---------- The Ombuds Services Survey: the ten questions of your Google Form. No key, week-rounded. ---------- */
 ACT.openSurvey=a=>{S.sv={a:{},comment:'',err:'',ticket:a.dataset.t,done:false};go('survey');window.scrollTo(0,0)};
 const PII_RX=/[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
-function pSurvey(){const sv=S.sv;
+/* Which survey is shown: the ten-question one (always, in the demo), or, if the Project Manager has switched to the specification's surveys, the short one after the call or the three-week one. */
+const surveyKind=want=>LIVE&&LV.survey==='spec'?(want==='threeweek'?'threeweek':'endofcall'):'ten';
+const surveyDef=k=>k==='ten'?SURVEY:((LV.surveys&&LV.surveys[k])||[]);
+function pSurvey(want){const sv=S.sv,K=surveyKind(want),def=surveyDef(K);if(sv.done&&sv.doneKind&&sv.doneKind!==K){sv.done=false;sv.a={};sv.comment='';sv.err=''}   // a different survey always starts fresh
+  sv.kind=K;
+  const head=K==='threeweek'?['Three weeks on: did it help?',`${def.length} questions, no text boxes except one optional comment at the end, and we cannot tell which answers are yours. It is the only way we learn whether this service is worth running.`]
+    :K==='endofcall'?['How did it go?','A few quick questions about the conversation. Nothing to type, and we cannot tell which answers are yours. Answer what you like.']
+    :['Ombuds Services Survey','Thank you for taking time to complete this survey. We value your feedback and want to hear from you. Results from this anonymous survey are used to improve how Ombuds services are delivered. Answer what you like; nothing here is linked to your booking.'];
   if(sv.done)return `<div class="stack-lg" style="max-width:640px"><h1>Thank you.</h1><div class="callout ok"><b class="t">What just happened</b>One row was added to the survey store: your answers and the week they arrived. No booking number, no contact, no exact time. Nobody, including us, can tell which row is yours.</div><div class="row">${sv.ticket?`<a class="btn" href="#ticket/${esc(sv.ticket)}">Back to your ticket</a>`:''}<a class="btn quiet" href="#home">Home</a></div></div>`;
-  return `<div class="stack-lg" style="max-width:700px"><div><h1>Ombuds Services Survey</h1><p class="muted">Thank you for taking time to complete this survey. We value your feedback and want to hear from you. Results from this anonymous survey are used to improve how Ombuds services are delivered. Answer what you like; nothing here is linked to your booking.</p></div>
-  ${SURVEY.map((q,i)=>`<fieldset class="svq"><legend class="legend">${i+1}. ${esc(q.t)}</legend><div class="row" style="margin-top:.45rem">${q.o.map((o,j)=>`<label class="choice" style="flex:1 1 ${q.o.length>5?'100%':'120px'}"><input type="radio" name="sv-${q.k}" value="${esc(o)}" data-act="svPick" data-k="${q.k}" ${sv.a[q.k]===o?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div></fieldset>`).join('')}
-  <div class="field"><label for="svc">10. ${esc(SV_COMMENT)} <span class="muted">(optional)</span></label><textarea id="svc" rows="4" data-model="sv.comment" style="font:inherit;padding:.65rem;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%">${esc(sv.comment)}</textarea><span class="small muted">Please do not include your name, an email address or a phone number, or describe your situation. A comment is held until the annual review, then deleted.</span></div>
+  return `<div class="stack-lg" style="max-width:700px"><div><h1>${esc(head[0])}</h1><p class="muted">${esc(head[1])}</p></div>
+  ${def.map((q,i)=>`<fieldset class="svq"><legend class="legend">${i+1}. ${esc(q.t)}</legend><div class="row" style="margin-top:.45rem">${q.o.map((o,j)=>`<label class="choice" style="flex:1 1 ${q.o.length>5?'100%':'120px'}"><input type="radio" name="sv-${q.k}" value="${esc(o)}" data-act="svPick" data-k="${q.k}" ${sv.a[q.k]===o?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div></fieldset>`).join('')}
+  ${K==='endofcall'?'':`<div class="field"><label for="svc">${def.length+1}. ${esc(SV_COMMENT)} <span class="muted">(optional)</span></label><textarea id="svc" rows="4" data-model="sv.comment" style="font:inherit;padding:.65rem;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%">${esc(sv.comment)}</textarea><span class="small muted">Please do not include your name, an email address or a phone number, or describe your situation. A comment is held until the annual review, then deleted.</span></div>`}
   ${sv.err?`<div class="callout bad" role="alert">${esc(sv.err)}</div>`:''}
-  <div class="row"><button class="btn primary" data-act="subSurvey">Send my answers</button><span class="small muted">${Object.keys(sv.a).length} of 9 answered</span></div></div>`}
+  <div class="row"><button class="btn primary" data-act="subSurvey">Send my answers</button><span class="small muted">${Object.keys(sv.a).length} of ${def.length} answered</span></div></div>`}
 ACT.svPick=a=>{S.sv.a[a.dataset.k]=a.closest('label').querySelector('input').value;S.sv.err='';const y=window.scrollY;render();window.scrollTo(0,y)};
 ACT.subSurvey=()=>{const sv=S.sv,n=Object.keys(sv.a).length,cm=(sv.comment||'').trim();
   if(!n&&!cm){sv.err='Please answer at least one question.';render();return}

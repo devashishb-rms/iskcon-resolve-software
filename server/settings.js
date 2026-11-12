@@ -9,7 +9,7 @@ const DEFS = {
     def: 'ten',
     values: {
       ten: { label: 'Ten-question Ombuds Services Survey', help: 'One survey, asked once from the visitor’s ticket page after the conversation.', available: true },
-      spec: { label: 'Specification surveys: 4 questions after the call, 15 three weeks later', help: 'The end-of-call survey and the three-week survey described in the build specification.', available: false }
+      spec: { label: 'Specification surveys: 4 questions after the call, 15 three weeks later', help: 'The end-of-call survey and the three-week survey described in the build specification. Selectable as soon as both question lists are filled in (server/forms.json).', available: 'forms' }
     }
   },
   mentor_tiers: {
@@ -23,18 +23,19 @@ const DEFS = {
   }
 };
 
-function makeSettings(db) {
+function makeSettings(db, opts = {}) {
+  const isAvailable = v => v.available === 'forms' ? !!(opts.specReady && opts.specReady()) : !!v.available;
   const getRow = db.prepare('SELECT v FROM settings WHERE k=?'), put = db.prepare('INSERT INTO settings(k,v,updated) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated');
   const get = k => { const r = getRow.get(k); return r && DEFS[k] && DEFS[k].values[r.v] ? r.v : (DEFS[k] ? DEFS[k].def : null); };
   return {
     get,
     all: () => Object.fromEntries(Object.keys(DEFS).map(k => [k, get(k)])),
     describe: () => Object.entries(DEFS).map(([key, d]) => ({ key, label: d.label, help: d.help, value: get(key),
-      values: Object.entries(d.values).map(([v, x]) => ({ value: v, label: x.label, help: x.help, available: x.available })) })),
+      values: Object.entries(d.values).map(([v, x]) => ({ value: v, label: x.label, help: x.help, available: isAvailable(x), waiting: !isAvailable(x) && x.available === 'forms' ? 'Waiting for the survey questions' : '' })) })),
     set(k, v) {
       const d = DEFS[k]; if (!d) return { error: 'That option does not exist.' };
       if (!d.values[v]) return { error: 'That choice does not exist.' };
-      if (!d.values[v].available) return { error: 'That choice is not available yet.' };
+      if (!isAvailable(d.values[v])) return { error: 'That choice is not available yet.' };
       put.run(k, v, Date.now()); return { ok: true };
     }
   };

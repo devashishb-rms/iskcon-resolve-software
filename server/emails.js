@@ -61,7 +61,7 @@ function threeweek(d) {
   return { subject: d.plain ? l.threeSubject : l.threeSubjectOpen, text: [
     'Three weeks on: did it help?', '',
     'A short set of questions, no text boxes except one optional comment at the end, and we cannot tell which answers are yours. It is the only way we learn whether this service is worth running.', '',
-    `${o}/#survey`, '', 'This is the last email we will send. Your contact details are deleted thirty days after your last conversation.', ''].join('\n') };
+    `${o}/#survey3`, '', 'This is the last email we will send. Your contact details are deleted thirty days after your last conversation.', ''].join('\n') };
 }
 
 module.exports = { confirm, moved, morning, threeweek };

@@ -1,0 +1,6 @@
+{
+  "_readme": "Content the build specification names but does not list. Fill these in and restart the service: no code change. endofcall = the short survey after the call (the spec says 4 questions). threeweek = the survey three weeks later (15 questions, plus an optional comment that is added automatically). ended_as = the five ways a matter ended, for the closing form. A survey question looks like {\"k\":\"e1\",\"t\":\"The question text\",\"o\":[\"Choice one\",\"Choice two\"]}; each k must be unique within its survey and start with a letter. ended_as entries look like {\"v\":\"short-id\",\"l\":\"What the ombuds sees\"}. Until a list is filled in, the matching option in Admin > Options (spec surveys) or the closing-form question stays unavailable. Run: npm run check-forms",
+  "endofcall": [],
+  "threeweek": [],
+  "ended_as": []
+}

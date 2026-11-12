@@ -25,7 +25,8 @@ function createApi(db, opts = {}) {
   const ref = D.loadReference();
   const REGION_IDS = new Set(ref.REGIONS.map(r => r.id)), LANG_IDS = new Set(Object.keys(ref.LANGS)), HEARD = new Set(ref.HEARD);
   const q = (sql) => db.prepare(sql);
-  const settings = SET(db);
+  const loadForms = require('./forms').makeForms(opts.formsFile);
+  const settings = SET(db, { specReady: () => loadForms().specReady });
   const mailer = M.createMailer(opts.mailer);                 // null when email is not set up
   const box = C.makeBox(C.loadKey(opts.dbPath));              // encrypts the optional name and email
 
@@ -107,6 +108,7 @@ function createApi(db, opts = {}) {
     for (const j of jobs) {
       const c = q('SELECT * FROM contacts WHERE m=?').get(j.contact_m), det = q('SELECT * FROM contact_details WHERE contact_m=?').get(j.contact_m), o = c && staffById(c.ombuds_id);
       const needsBooked = j.kind === 'confirm' || j.kind === 'moved';
+      if (j.kind === 'threeweek' && publicConfig().survey !== 'spec') { q("UPDATE email_jobs SET state='skipped' WHERE id=?").run(j.id); continue; }   // the ten-question survey is asked once, from the ticket page
       if (!c || !det || !o || c.state === 'generalised' || c.state === 'cancelled' || (needsBooked && stateOf(c) !== 'booked')) { q("UPDATE email_jobs SET state='skipped' WHERE id=?").run(j.id); continue; }
       const d = { name: box.open(det.name_enc), plain: !!det.plain, tz: det.tz, ui_lang: det.ui_lang, origin: det.origin, ticketUrl: det.origin + '/#ticket/' + box.open(det.ticket_enc),
         meetUrl: c.meet_url, slot: c.slot, ombuds: { id: o.id, name: o.name, g: o.g, off: o.off } };
@@ -241,16 +243,20 @@ function createApi(db, opts = {}) {
     dropContact(c.m); return { ticket: ticketView(c) };
   });
 
+  /* The survey. Which survey is active is an option the Project Manager sets (Admin > Options). Answers are checked against that survey's own questions
+     and choices; nothing identifies a booking, and the time is rounded to the week. */
   route('POST', '/api/survey', (req, b, ctx) => {
     limit('sv:' + ctx.ip, 10, 3600e3);
+    const cfg = publicConfig(), kind = b.kind || (cfg.survey === 'spec' ? 'endofcall' : 'ten');
+    const defs = cfg.survey === 'spec' ? { endofcall: cfg.surveys.endofcall, threeweek: cfg.surveys.threeweek } : { ten: ref.SURVEY };
+    const def = defs[kind]; if (!def) throw new HttpError(409, 'That survey is not being used any more. Please reload the page.', 'survey');
     const a = {}, ans = b.a && typeof b.a === 'object' ? b.a : {};
-    const SV = ref.SURVEY || null;
-    for (const k of Object.keys(ans).slice(0, 12)) if (/^q\d{1,2}$/.test(k) && typeof ans[k] === 'string' && ans[k].length <= 120) a[k] = ans[k];
-    const comment = typeof b.comment === 'string' ? b.comment.trim().slice(0, 1500) : '';
+    for (const [k, v] of Object.entries(ans).slice(0, 30)) { const qd = def.find(x => x.k === k); if (qd && qd.o.includes(v)) a[k] = v; }
+    const allowComment = kind !== 'endofcall', comment = allowComment && typeof b.comment === 'string' ? b.comment.trim().slice(0, 1500) : '';
     if (!Object.keys(a).length && !comment) throw bad('Please answer at least one question.');
     if (PII_RX.test(comment)) throw bad('Your comment looks like it contains an email address or a phone number. Please remove it: this survey is anonymous and we do not want to hold contact details.');
     // no ticket, no contact, no exact time: just the week
-    q('INSERT INTO survey(week,a,comment) VALUES(?,?,?)').run(D.weekOf(Date.now()), JSON.stringify(a), comment || null);
+    q('INSERT INTO survey(week,a,comment,kind) VALUES(?,?,?,?)').run(D.weekOf(Date.now()), JSON.stringify(a), comment || null, kind);
     return { ok: true };
   });
 
@@ -482,7 +488,7 @@ function createApi(db, opts = {}) {
     q('UPDATE staff SET excl_declared=? WHERE id=?').run(Date.now(), u.id); return { ok: true, at: Date.now() }; });
 
   /* --- Google --- */
-  const publicConfig = () => ({ google: G.configured(), mail: !!mailer, survey: settings.get('survey_variant'), mentorTiers: settings.get('mentor_tiers') === 'on' });
+  const publicConfig = () => { const f = loadForms(), spec = settings.get('survey_variant') === 'spec' && f.specReady; return { google: G.configured(), mail: !!mailer, survey: spec ? 'spec' : 'ten', surveys: spec ? { endofcall: f.endofcall, threeweek: f.threeweek } : null, mentorTiers: settings.get('mentor_tiers') === 'on' }; };
   route('GET', '/api/auth/config', () => publicConfig());
   const joinErr = (msg, tk) => ({ __redirect: '/#join/' + encodeURIComponent(tk || '') + '?e=' + encodeURIComponent(msg) });
   route('GET', '/api/auth/google/start', (req, b, ctx) => {
@@ -532,7 +538,7 @@ function createApi(db, opts = {}) {
 
   /* ====================== records: the end-of-conversation report and the closing form (spec 3.1) ======================
      Fixed choices only: there is no free-text field anywhere in here. An ombuds can only reach their own contacts. */
-  const CONV = ref.CONV, ENDED_AS = ref.ENDED_AS || [], convOK = (k, v) => CONV[k].some(x => x[0] === v);
+  const CONV = ref.CONV, endedList = () => { const f = loadForms().ended; return f.length ? f : (ref.ENDED_AS || []).map(x => Array.isArray(x) ? x : [x, x]); }, convOK = (k, v) => CONV[k].some(x => x[0] === v);
   const ISSUE_CODES = new Set(ref.ISSUES.map(i => i.code)), SERVICE_SET = new Set(ref.SERVICES), IMPACT_SET = new Set(ref.IMPACTS), VCAT_SET = new Set(ref.VISITOR_CATS);
   const requireOmbuds = req => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This is for ombuds.'); return u; };
   const myContact = (u, id) => { const m = /^contact-(\d+)$/.exec(String(id || '')); return m ? q('SELECT * FROM contacts WHERE m=? AND ombuds_id=?').get(+m[1], u.id) : null; };
@@ -550,7 +556,7 @@ function createApi(db, opts = {}) {
       pending.forEach((c, i) => toRecord.push({ id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, caseNo, slot: c.slot, older: c.state === 'generalised', seq: n + 1 + i, mentorPrompt: n + 1 + i >= 3, lang: c.a_lang, region: c.a_region }));
       openCases.push({ caseNo, conversations: n, contacts: cs.map(c => ({ id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, slot: c.slot, state: c.state === 'generalised' ? 'older' : stateOf(c), recorded: !!c.recorded })), canClose: n > 0, region: cs[0].a_region, lang: cs[0].a_lang });
     }
-    return { toRecord, openCases, closedCount: q('SELECT COUNT(*) n FROM cases WHERE ombuds_id=?').get(u.id).n, endedAs: ENDED_AS };
+    return { toRecord, openCases, closedCount: q('SELECT COUNT(*) n FROM cases WHERE ombuds_id=?').get(u.id).n, endedAs: endedList() };
   });
 
   route('POST', '/api/me/conversation', (req, b) => {
@@ -600,7 +606,7 @@ function createApi(db, opts = {}) {
     const issues = Array.isArray(b.issues) ? [...new Set(b.issues)] : []; if (!issues.length || !issues.every(x => ISSUE_CODES.has(x))) throw bad('Please choose at least one issue, from the lists.');
     const handled = Array.isArray(b.handled_as) ? [...new Set(b.handled_as)] : []; if (!handled.length || !handled.every(x => SERVICE_SET.has(x))) throw bad('Please choose at least one way the matter was handled.');
     const impacts = Array.isArray(b.impacts) ? [...new Set(b.impacts)] : []; if (!impacts.every(x => IMPACT_SET.has(x))) throw bad('One of those impacts is not valid.');
-    let ended = null; if (ENDED_AS.length) { ended = String(b.ended_as || ''); if (!ENDED_AS.some(x => (Array.isArray(x) ? x[0] : x) === ended)) throw bad('Please say how the matter ended.'); }
+    let ended = null; const EL = endedList(); if (EL.length) { ended = String(b.ended_as || ''); if (!EL.some(x => x[0] === ended)) throw bad('Please say how the matter ended.'); }
     const r = Array.isArray(b.risk) ? b.risk.map(x => x === true) : []; if (r.length !== 4) throw bad('Please answer the four risk questions.');
     const risk = (r[0] || r[1] || r[2]) ? 'high' : r[3] ? 'medium' : 'low';   // recorded for the annual report only: it triggers nothing
     const hours = Number(b.hours_spent); if (!(hours >= 0 && hours <= 60) || Math.round(hours * 2) !== hours * 2) throw bad('Hours must be between 0 and 60, in half hours.');
