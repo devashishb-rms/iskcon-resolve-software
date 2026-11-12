@@ -48,7 +48,10 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 ## DEPLOYED 13 Nov: production = commit b1d74c4 (surveys with forms.json, honest web-server-log wording, UI/UX polish)
 Backup first: `pre-surveys-polish-*.db`. Verified read-only: health, config, bundle cached and compressed, data intact, survey table has the new column, clean service log, desktop and phone pages with no errors, no sideways scroll, demo pill gone.
 
-## Survey questions: DRAFT derived 13 Nov (not active)
+## DEPLOYED 13 Nov: production = commit ddf0440 (approved survey questions active but not switched on; optional mentor and trainee tiers, offboarding checklist, access review)
+Backups first (`pre-surveys-*.db`, `pre-tiers-*.db`). Verified read-only: health, config (tiers off, ten-question survey active), both options selectable in Admin > Options, tier routes return 404 while off, the access review loads, new columns and table present, existing data intact, clean log, desktop and phone pages without errors.
+
+## Survey questions: approved 13 Nov (active, not switched on)
 Searched every provided document and the project folders: the 19 questions are in none of them (the spec gives only sizes and purposes; no Google Form link exists in the project). A grounded draft is in `docs/SURVEY-QUESTIONS-DRAFT.md` and `server/forms.draft.json` (4 end-of-call + 15 three-week; questions T1-T9 are the existing Ombuds Services Survey verbatim; the other ten are derived from the spec's stated needs, each with its source). **Awaiting the sponsor's approval; copy into `server/forms.json` to use.** The five `ended_as` values could NOT be derived from anything provided: still needed from the sponsor.
 
 ## UI/UX polish pass (13 Nov)
