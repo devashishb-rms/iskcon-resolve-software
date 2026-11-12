@@ -35,7 +35,8 @@ const T={
   yes_fine:"Yes, that is fine",
   no_two:"No, just the two of us",
   back:"Back",
-  cont:"Continue"
+  cont:"Continue",
+  nav_login:"Ombuds login"
  },
  hi:{
   nav_talk:"किसी से बात करें",
@@ -65,7 +66,8 @@ const T={
   yes_fine:"हाँ, ठीक है",
   no_two:"नहीं, केवल हम दोनों",
   back:"वापस",
-  cont:"आगे बढ़ें"
+  cont:"आगे बढ़ें",
+  nav_login:"ओम्बड्स लॉगिन"
  },
  bn:{
   nav_talk:"কারও সঙ্গে কথা বলুন",
@@ -95,7 +97,8 @@ const T={
   yes_fine:"হ্যাঁ, ঠিক আছে",
   no_two:"না, শুধু আমরা দুজন",
   back:"ফিরে যান",
-  cont:"এগিয়ে যান"
+  cont:"এগিয়ে যান",
+  nav_login:"ওম্বাড্স লগইন"
  },
  es:{
   nav_talk:"Hablar con alguien",
@@ -125,7 +128,8 @@ const T={
   yes_fine:"Sí, no hay problema",
   no_two:"No, solo los dos",
   back:"Atrás",
-  cont:"Continuar"
+  cont:"Continuar",
+  nav_login:"Acceso para ombuds"
  },
  ru:{
   nav_talk:"Поговорить с кем-то",
@@ -155,7 +159,8 @@ const T={
   yes_fine:"Да, это допустимо",
   no_two:"Нет, только мы двое",
   back:"Назад",
-  cont:"Продолжить"
+  cont:"Продолжить",
+  nav_login:"Вход для омбудсменов"
  }
 };
-const I18N_STATUS={"hi":{"reviewed":0,"draft":33,"consentReleased":false},"bn":{"reviewed":0,"draft":33,"consentReleased":false},"es":{"reviewed":0,"draft":33,"consentReleased":false},"ru":{"reviewed":0,"draft":33,"consentReleased":false}};
+const I18N_STATUS={"hi":{"reviewed":0,"draft":34,"consentReleased":false},"bn":{"reviewed":0,"draft":34,"consentReleased":false},"es":{"reviewed":0,"draft":34,"consentReleased":false},"ru":{"reviewed":0,"draft":34,"consentReleased":false}};
