@@ -431,3 +431,74 @@ test('invitation by email: sent when email is set up, with the private link and 
     assert.equal(inv2.emailed, false); assert.equal(sent.length, 1, 'only sent when asked');
   } finally { s3.close(); }
 });
+
+const bookX = (ip, o, slot, extra) => fetch(base + '/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip }, body: JSON.stringify({ ombudsId: o, slot, lang: 'en', region: 'inW', trainee: 'no', joining: 'me', connection: 'none', door: 'narrow', ...extra }) }).then(async r => ({ status: r.status, body: await r.json() }));   // its own address each time, so the booking rate limit is not what is being tested here
+/* ---------------- records: end-of-conversation report, linking, closing ---------------- */
+test('records: report each conversation, link a returning visitor, mentor prompt at the third, close the matter; only fixed choices; only your own', async () => {
+  db.prepare("UPDATE staff SET limit_m=6 WHERE id='o1'").run();   // room for the bookings below
+  assert.equal((await call('POST', '/api/login', { email: 'o1@example.org', password: 'a much longer password' })).status, 200);
+  const o = (await panel()).find(x => x.id === 'o1');
+  // three bookings, made to have happened (the slot moved into the past)
+  const ids = [];
+  for (let i = 0; i < 3; i++) {
+    const b = await bookX('10.0.0.' + (i + 1), 'o1', o.slots[10 + i], { region: 'inW', heard: 'A friend' }); assert.equal(b.status, 200);
+    const m = +b.body.ticket.id.split('-')[1]; db.prepare('UPDATE contacts SET slot=? WHERE m=?').run(Date.now() - (5 + i) * 3600e3, m); ids.push('contact-' + m);
+  }
+  const rec = (await call('GET', '/api/me/records', null, true)).body;
+  assert.ok(ids.every(id => rec.toRecord.some(t => t.id === id)), 'all three are waiting to be recorded');
+  assert.ok(rec.toRecord.every(t => /^anonymous-user-\d+$/.test(t.userId)), 'numbers only');
+  const full = { took_place: 'yes', duration_band: 'full 60', terms_stated_early: 'yes', options_set_out: 'yes', camera_state: 'both on', pointed_toward: ['time to think', 'mediation'], topic_mismatch: 'no', gave_direct_contact: 'no', wellbeing_flag: 'fine' };
+  const post = (p, body) => call('POST', p, body, true);
+  // validation: incomplete, or a choice that is not in the list
+  assert.equal((await post('/api/me/conversation', { contact: ids[0], took_place: 'yes' })).status, 400);
+  assert.equal((await post('/api/me/conversation', { contact: ids[0], ...full, camera_state: 'whatever' })).status, 400);
+  assert.equal((await post('/api/me/conversation', { contact: ids[0], ...full, pointed_toward: ['nonsense'] })).status, 400);
+  assert.equal((await post('/api/me/conversation', { contact: ids[0], ...full, topic_mismatch: 'excluded topic' })).status, 400, 'a mismatch needs its outcome');
+  // not someone else's
+  const other = (await panel()).find(x => x.id === 'o2'), ob = await bookX('10.0.1.1', 'o2', other.slots[0], { region: 'inW' });
+  assert.equal((await post('/api/me/conversation', { contact: ob.body.ticket.id, ...full })).status, 404, 'another ombuds\'s contact is invisible');
+  // first conversation
+  const r1 = await post('/api/me/conversation', { contact: ids[0], ...full }); assert.equal(r1.status, 200); assert.equal(r1.body.seq, 1); assert.equal(r1.body.mentorPrompt, false);
+  assert.equal((await post('/api/me/conversation', { contact: ids[0], ...full })).status, 400, 'only once');
+  // the second contact is the same person: link it to the first matter
+  assert.equal((await post('/api/me/link', { contact: ids[1], sameAs: ids[0] })).status, 200);
+  const r2 = await post('/api/me/conversation', { contact: ids[1], ...full }); assert.equal(r2.body.seq, 2);
+  await post('/api/me/link', { contact: ids[2], sameAs: ids[0] });
+  // the third conversation with the same visitor: the mentor question is required
+  assert.equal((await post('/api/me/conversation', { contact: ids[2], ...full })).status, 400);
+  const r3 = await post('/api/me/conversation', { contact: ids[2], ...full, mentor_consulted: 'will do' }); assert.equal(r3.body.seq, 3); assert.equal(r3.body.mentorPrompt, true);
+  const rows = db.prepare('SELECT * FROM conversations ORDER BY seq').all();
+  assert.deepEqual(Object.keys(rows[0]).filter(k => /name|email|phone|text|note|date|time/.test(k)), [], 'no identifying or free-text columns');
+  // close
+  const caseNo = (await call('GET', '/api/me/records', null, true)).body.openCases.find(c => c.contacts.some(x => x.id === ids[0])).caseNo;
+  const close = { case: caseNo, visitor_category: 'Congregation', visitors_count: 1, issues: ['0.1', '2.0'], risk: [false, false, false, true], handled_as: ['Coaching', 'Listening (no option chosen)'], impacts: [], hours_spent: 4.5, notes_destroyed: true };
+  assert.equal((await post('/api/me/close', { ...close, notes_destroyed: false })).status, 400, 'notes must be confirmed destroyed');
+  assert.equal((await post('/api/me/close', { ...close, issues: ['99.9'] })).status, 400);
+  assert.equal((await post('/api/me/close', { ...close, hours_spent: 4.3 })).status, 400);
+  assert.equal((await post('/api/me/close', { ...close, risk: [false, false] })).status, 400);
+  const done = await post('/api/me/close', close); assert.equal(done.status, 200); assert.equal(done.body.risk, 'medium', 'risk rule: only "others affected" gives medium');
+  const row = db.prepare('SELECT * FROM cases WHERE case_number=?').get(caseNo);
+  assert.equal(row.conversations_held, 3); assert.equal(row.region_operational, 'inW'); assert.equal(row.region_reporting, 'India'); assert.equal(row.language, 'en'); assert.equal(row.hours_spent, 4.5);
+  assert.deepEqual(Object.keys(row).filter(k => /name|email|phone|text|note|token|user|contact/.test(k)), [], 'a case identifies nobody');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM contacts WHERE case_no=?').get(caseNo).n, 0, 'the contacts lose their link to the closed matter');
+  assert.equal((await post('/api/me/close', close)).status, 404, 'cannot close twice');
+  // risk: any of the first three "yes" makes it high
+  // (checked with a second matter below)
+});
+
+test('records: a no-show records only that; risk high rule; unfinished matters survive the 30-day purge', async () => {
+  const o = (await panel()).find(x => x.id === 'o1'), post = (p, body) => call('POST', p, body, true);
+  const mk = async i => { const b = await bookX('10.0.2.' + (i + 1), 'o1', o.slots[i], { region: 'eu' }); const m = +b.body.ticket.id.split('-')[1]; db.prepare('UPDATE contacts SET slot=? WHERE m=?').run(Date.now() - 4 * 3600e3, m); return { id: 'contact-' + m, m }; };
+  const a = await mk(0);
+  const ns = await post('/api/me/conversation', { contact: a.id, took_place: 'no-show' }); assert.equal(ns.status, 200);
+  const crow = db.prepare("SELECT * FROM conversations WHERE took_place='no-show'").get(); assert.equal(crow.duration_band, null);
+  const caseNo = db.prepare('SELECT case_no FROM contacts WHERE m=?').get(a.m).case_no;
+  const hi = await post('/api/me/close', { case: caseNo, visitors_count: 1, issues: ['2.2'], risk: [false, true, false, false], handled_as: ['Referral'], hours_spent: 0.5, notes_destroyed: true });
+  assert.equal(hi.body.risk, 'high');
+  // an unfinished matter: after 30 days the exact time is gone, but it can still be recorded
+  const b = await mk(1); db.prepare('UPDATE contacts SET last=? WHERE m=?').run(Date.now() - 31 * 86400e3, b.m);
+  const { createApi } = require('../server/api'); createApi(db, { dbPath: ':memory:' }).purge();
+  const after = db.prepare('SELECT * FROM contacts WHERE m=?').get(b.m); assert.equal(after.slot, null); assert.equal(after.state, 'generalised'); assert.ok(after.case_no, 'an open matter keeps its number');
+  const rec = (await call('GET', '/api/me/records', null, true)).body; assert.ok(rec.toRecord.some(t => t.id === b.id && t.older));
+  assert.equal((await post('/api/me/conversation', { contact: b.id, took_place: 'technical failure' })).status, 200);
+});

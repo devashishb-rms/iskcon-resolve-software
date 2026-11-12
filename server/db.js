@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS survey(id INTEGER PRIMARY KEY AUTOINCREMENT, week INT
 CREATE TABLE IF NOT EXISTS concerns(id INTEGER PRIMARY KEY AUTOINCREMENT, week INTEGER NOT NULL, cat TEXT NOT NULL, text TEXT);
 CREATE TABLE IF NOT EXISTS sessions(h TEXT PRIMARY KEY, staff_id TEXT NOT NULL, exp INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL);
+/* Records (spec 3.1). A "case" is one closed matter and identifies nobody: no name, no contact, no exact time of day. Conversations hold fixed choices only. */
+CREATE TABLE IF NOT EXISTS cases(case_number TEXT PRIMARY KEY, ombuds_id TEXT NOT NULL, date_opened INTEGER, date_closed INTEGER NOT NULL, case_days INTEGER,
+  region_operational TEXT, region_reporting TEXT, language TEXT, heard_from TEXT, door TEXT, connection_answer TEXT, trainee_consent TEXT, camera_off INTEGER,
+  visitors_joining TEXT, visitors_count INTEGER, visitor_category TEXT, issues TEXT NOT NULL, risk_level TEXT NOT NULL, conversations_held INTEGER NOT NULL, hours_spent REAL NOT NULL,
+  handled_as TEXT NOT NULL, ended_as TEXT, impacts TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, case_number TEXT NOT NULL, seq INTEGER NOT NULL, ombuds_id TEXT NOT NULL, week INTEGER NOT NULL,
+  took_place TEXT, duration_band TEXT, terms_stated_early TEXT, options_set_out TEXT, camera_state TEXT, pointed_toward TEXT, topic_mismatch TEXT, mismatch_outcome TEXT,
+  gave_direct_contact TEXT, mentor_consulted TEXT, wellbeing_flag TEXT);
+CREATE INDEX IF NOT EXISTS ix_conv_case ON conversations(case_number);
 /* The ombuds' photograph. cur_* is what visitors see; new_* waits for the Project Manager's approval when the person is already live. */
 CREATE TABLE IF NOT EXISTS photos(staff_id TEXT PRIMARY KEY, mime TEXT, data BLOB, updated INTEGER, new_mime TEXT, new_data BLOB, new_updated INTEGER);
 /* Optional: only if a visitor chooses "email me my ticket". Encrypted, kept apart from everything else, deleted at 30 days. */
@@ -54,7 +63,8 @@ function open(file) {
 const ADD = {
   staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
     ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER'],
-    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER']]
+    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER']],
+  contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']]   // 1 once the ombuds has filed the end-of-conversation report
 };
 function migrate(db) {
   for (const [table, cols] of Object.entries(ADD)) {
@@ -99,7 +109,7 @@ function taxonomyMigrate(db) {
 /* The reference lists (regions, languages, ...) live in public/js/data.js for the browser. Read them from there so the two never drift. */
 function loadReference() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'data.js'), 'utf8');
-  return vm.runInNewContext(src + '\n;({REGIONS,LANGS,HEARD,OMBUDS,SKILLS,DOMAINS,SEVAS,YRS,OYRS,LVL,TZS,CATS,ISSUES,SURVEY})', {});
+  return vm.runInNewContext(src + '\n;({REGIONS,LANGS,HEARD,OMBUDS,SKILLS,DOMAINS,SEVAS,YRS,OYRS,LVL,TZS,CATS,ISSUES,SURVEY,CONV,ENDED_AS,SERVICES,IMPACTS,VISITOR_CATS})', {});
 }
 
 const J = v => JSON.stringify(v == null ? null : v);

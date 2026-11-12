@@ -32,6 +32,21 @@ const SERVICES=['Information provided','Coaching','Shuttle diplomacy','Facilitat
 /* Perceived or stated adverse impacts: optional, taken from the NASA tracker you attached. */
 const IMPACTS=['Acute emotional health (increased stress, lowered morale)','Elevated emotional health (e.g. high stress, anxiety, depression)','Physical health (e.g. sleep, high blood pressure, panic attacks)','Damaging professional reputation','Impact on the organization’s reputation or relationships','Reduced engagement, effectiveness or service','Less team interaction, active avoidance','Seeking outside employment or leaving','Increased absenteeism','Impeding the mission (work not getting done)','Significant or unnecessary delay','Excessive time required by senior leaders','Work process or delivery (e.g. quality, delays)'];
 const CCAT=['Manner of the conversation','Boundaries','Confidentiality concern','Other'];
+/* The end-of-conversation report (spec 3.1, "conversations"): one row per call, fixed choices only. Each entry is [value, label]. */
+const CONV={
+ took_place:[['yes','Yes, it took place'],['no-show','No-show'],['cancelled late','Cancelled late'],['technical failure','Technical failure']],
+ duration_band:[['under 30','Under 30 minutes'],['30-50','30 to 50 minutes'],['full 60','The full hour'],['ran over','Ran over']],
+ terms_stated_early:[['yes','Yes'],['later','Later in the call'],['did not','I did not']],
+ options_set_out:[['yes','Yes'],['partly','Partly'],['ran out of time','Ran out of time']],
+ camera_state:[['both on','Both on'],['visitor off','The visitor was off'],['both off','Both off'],['audio only','Audio only']],
+ pointed_toward:[['time to think','Time to think'],['raising it themselves','Raising it themselves'],['mediation','Mediation'],['arbitration','Arbitration'],['outside ISKCON','Outside ISKCON'],['pastoral support','Pastoral support']],
+ topic_mismatch:[['no','No'],['excluded topic','It was a topic I do not take'],['undeclared connection','An undeclared connection']],
+ mismatch_outcome:[['n/a','Not applicable'],['handed on','Handed on'],['held anyway','Held anyway'],['visitor stopped','The visitor stopped']],
+ gave_direct_contact:[['no','No'],['open invitation','An open invitation'],['one specific thing','For one specific thing']],
+ mentor_consulted:[['yes','Yes'],['will do','I will'],['not yet','Not yet']],
+ wellbeing_flag:[['fine','Fine'],['heavy','Heavy'],['at my limit','At my limit']]};
+/* How a matter ended (spec: "ended_as", five values). The specification names the field but does not list the values: fill this list when the sponsor supplies them; the closing form shows the question only when it has values. */
+const ENDED_AS=[];
 const HEARD=['A friend','A temple leader','Someone who refers people (counsellor, teacher)','Social media','A web search','Other'];
 const TOPIC_EXCL=['Sexual harassment/assault','Initiation-related concerns/blocking initiation','GBC/Regional/Temple authority issues','Financial dealings','Criminal activity'];
 /* The Ombuds Services Survey (the Google Form you linked), question for question. Sent after the conversation. */
