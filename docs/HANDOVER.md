@@ -52,7 +52,7 @@ node -v                      # needs 22.13 or newer
 npm install                  # only for the tests (Playwright, axe-core); the server needs nothing
 npm start                    # http://localhost:8080, database at ./data/resolve.db (created on first run, with 12 sample ombuds)
 node scripts/create-user.js you@example.org pm "Project Manager"   # prints a one-time password
-npm run test:api && npm run test:live && npm test && npm run test:a11y   # all must pass
+npm run test:scripts && npm run test:api && npm run test:live && npm test && npm run test:a11y   # all must pass (test:scripts catches two script files defining the same name)
 npm run test:perf            # page-load measurement under throttled network and CPU
 ```
 Environment (production values live in `/etc/iskcon-resolve.env`, mode 600, read by systemd):
@@ -96,7 +96,7 @@ Take a manual backup before a risky change: `VACUUM INTO '/var/lib/iskcon-resolv
 - **Add an API route:** `route('METHOD', '/api/path', (req, body, ctx) => ...)` in `server/api.js`; throw `bad('message')` for a 400; add a test in `tests/api.test.js`.
 - **Add a visitor page:** add a `p...()` function and list it in `siteView` (`public/js/visitor.js`). Keep copy in the text from spec part 5 where it exists.
 - **Add a table column:** add it to the `ADD` list in `server/db.js` (migrations run on every start). Never store anything that identifies a visitor.
-- Scripts in `public/js` share one global scope in the order listed in `public/index.html`. A name defined in two files is a SyntaxError that stops the whole page: the live test and `test:a11y` will show it.
+- Scripts in `public/js` share one global scope in the order listed in `public/index.html`. A `const` defined in two files stops the whole page; a `function` defined in two silently replaces the first (this happened with `closeForm`). `npm run test:scripts` fails on both.
 - Live mode serves one combined script file (without `staff.js` and `ombuds.js`). If a live page needs something from those two, move it to a shared file (this has happened twice; `test:a11y` fails on script errors).
 
 ## 9. Handing over (checklist)

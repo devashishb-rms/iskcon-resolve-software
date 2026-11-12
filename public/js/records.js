@@ -14,7 +14,7 @@ function recordsTab(){
    <section class="stack"><h2>To record</h2><p class="muted">After each conversation, record the facts in a few fixed choices. There is no text box: nothing you type is kept, and the visitor stays a number. Your private notes are yours to destroy when the matter closes.</p>
     ${d.toRecord.length?d.toRecord.map(t=>recCard(t,off,d)).join(''):'<div class="card flat"><b>Nothing waiting.</b><p class="small muted" style="margin-top:.3rem">When a conversation has happened it appears here for you to record.</p></div>'}</section>
    <section class="stack"><h2>Open matters</h2>${d.openCases.length?d.openCases.map(c=>`<article class="card stack" style="gap:.5rem"><div class="row between"><div><b>Matter ${esc(c.caseNo)}</b><div class="small muted">${c.conversations} conversation${c.conversations===1?'':'s'} recorded · ${c.contacts.map(x=>esc(x.id)).join(', ')}</div></div>${c.canClose?`<button class="btn sm primary" data-act="recClose" data-case="${esc(c.caseNo)}">Close this matter</button>`:'<span class="chip">Record a conversation first</span>'}</div></article>`).join(''):'<p class="small muted">No open matters.</p>'}
-    ${LV3.closing?closeForm(d):''}</section>
+    ${LV3.closing?closeMatterForm(d):''}</section>
    <section class="stack"><h2>Closed</h2><p class="small muted">${d.closedCount} matter${d.closedCount===1?'':'s'} closed so far. A closed matter holds categories only and identifies nobody.</p></section></div>`}
 ACT.recReload=async()=>{LV3.err='';await loadRecords()};
 
@@ -60,7 +60,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(!LIVE||!t.datas
 
 /* --- the closing form --- */
 const HOURS=Array.from({length:40},(_,i)=>(i+1)/2);
-function closeForm(d){const C=LV3.closing.v,err=LV3.closing.err,risk=C.risk[0]||C.risk[1]||C.risk[2]?'high':C.risk[3]?'medium':'low';
+function closeMatterForm(d){const C=LV3.closing.v,err=LV3.closing.err,risk=C.risk[0]||C.risk[1]||C.risk[2]?'high':C.risk[3]?'medium':'low';
   return `<form class="card stack" data-live-form="none" novalidate aria-label="Close matter ${esc(LV3.closing.case)}"><h3>Close matter ${esc(LV3.closing.case)}</h3>
    <div class="fieldrow"><div class="field"><label for="cf-vcat">Visitor category <span class="muted">(your judgement; never asked of the visitor)</span></label><select id="cf-vcat" data-cf="vcat"><option value="">Not sure</option>${VISITOR_CATS.map(x=>`<option ${C.vcat===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
     <div class="field"><label for="cf-vc">How many visitors were there?</label><select id="cf-vc" data-cf="vcount">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${+C.vcount===n?'selected':''}>${n}</option>`).join('')}</select></div></div>
