@@ -534,3 +534,13 @@ main.vis .refer{text-align:center;margin-top:2.5rem}
 main.vis .refer h3{font-size:1.1rem;margin:1.4rem auto .4rem;max-width:36rem}
 main.vis .refer p{margin-inline:auto;max-width:44rem}
 main.vis .refer .card.flat{max-width:36rem;margin:1.5rem auto 0;text-align:center}
+
+/* header uses the full width: logo further left, language selector further right; page content keeps its reading column */
+header.site>.wrap{max-width:none;padding-inline:clamp(14px,2.2vw,36px)}
+header.site .bar{gap:.5rem 1.5rem}
+@media(max-width:1180px){
+  header.site .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem 1rem}
+  header.site .bar .brand{grid-column:1;grid-row:1}
+  header.site .bar .langsel{grid-column:2;grid-row:1;margin:0}
+  header.site .bar nav.main{grid-column:1/-1;grid-row:2;justify-content:center;margin:0;flex:none}
+}
