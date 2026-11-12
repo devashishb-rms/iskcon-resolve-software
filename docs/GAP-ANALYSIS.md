@@ -1,3 +1,40 @@
+# ISKCON Resolve: where the build stands against the specification (13 Nov 2026)
+
+**Read this first. The long analysis further down was written on 12 Nov and is kept for its reasoning; this section is the current status.**
+Against `ISKCON-Resolve-build-specification with VV edits.docx`, scope: the booking service and records (Part 1, the Google Workspace set-up, is out of scope by decision).
+
+## Done and tested
+- **Part 0, constraints:** no identifying data, matching in the browser, no free text on visitor forms, surveys never linked to bookings, no admin override. Roles Ombuds, Project Manager, Director, plus the optional Trainee and Mentor tiers.
+- **Part 2, the website:** all nine pages (Home, Talk to someone, How it works, Think it through, Stories with the four composites and the page for the other party, Serve as Ombuds, Contact, Urgent help, Privacy); the booking flow, three questions, three exclusions, directory and matching, self-guided pathway; "assign me an ombuds"; camera-off, trainee consent and connection check; plain-subject-line option; Google Meet links; 18 px text and zoom allowed. Built mobile-first and responsive.
+- **Part 3, data and reports:** `cases` and `conversations`, the live closing form, the three unlinked stores, the 9 issue categories, 8 "handled as" options, 30-day retention, and the capacity dashboard, funnel review and annual report with the "nothing below five" rule enforced in the query.
+- **Part 4, confidentiality:** the promise and its one limit, what is kept at each step, the technical controls, conflict-of-interest layers 1 and 3, and anonymity offered (any name, a new address, camera off, plain subject).
+- **Emails (5.4):** confirmation, "moved", morning-after and three-week, with the plain-subject option, sent only if the visitor gives an address. English only.
+- **Ombuds onboarding:** invitation, six-part wizard, review and approval, photograph, acknowledgements, yearly exclusions, and (13 Nov) the public "Offer to serve" form with the journey on the Serve page. Offboarding checklist and quarterly access review.
+- **Acceptance tests:** 1, 2, 6, 7, 8, 11, 12 and 13 are covered by automated tests. Test 12 (an ombuds cannot see another's records) and test 13 (the Director cannot read a conversation) should each get a dedicated test named after them.
+
+## Still open: needs a decision or an input from you or the sponsor
+1. **Five values for "how did the matter end"** (`ended_as`). They are in no document. Until supplied, the closing form cannot ask the question.
+2. **Real domain.** The spec names `iskconresolve.org` and the inboxes `schedule@` and `concerns@`. Without a domain there are no inboxes, no auto-replies (5.5) and no addresses to show on the Contact page, and email authentication cannot be set up.
+3. **14 locations.** The spec says fourteen but lists thirteen; the build has the thirteen listed (your decision).
+4. **Wording changed by the owner.** The home heading and "confidentially" differ from the specification's Part 5 text (an owner decision; recorded here so the spec and the site are not mistaken for each other).
+5. **Policy questions** (approve before publishing, or publish first; how long legal names are kept) and the **legal pages** (drafts, with bracketed decisions).
+6. **Real ombuds** to replace the sample profiles.
+
+## Still open: work not yet done
+1. **Five languages (Part 2.5), the largest gap.** The framework exists (locale files, translator import/export, stale detection, a release lock for consent copy) but only about 34 strings are in it. Still to do: move the remaining visitor text, the four emails, and the forms into the locale files; five sets of email templates and five versions of each form; language in the URL; Noto fonts for four scripts; a Russian layout pass (about 15% longer text); localised dates everywhere; and a named language owner per language, with human translation of the consent copy. Acceptance test 9 (Russian walkthrough) cannot pass until then. Ombuds biographies must stay untranslated.
+2. **Accessibility by hand (2.6, test 10).** Automated checks pass in light and dark. Still to do: a keyboard pass, a screen-reader pass on the booking flow, 200% zoom.
+3. **Speed on a real old phone (2.6, test 3).** Measured earlier on emulated 3G (about 0.8 s to first content); not on a real device, and the pages have grown since. Needs a re-measure.
+4. **Works without JavaScript (2.6, test 4).** Waived by the owner. The specification lists it, so it should be a recorded exception, not a silent one.
+5. **Director's cross-check of declared ties (4.7, layer 2).** The Director can see each ombuds' exclusions in the panel; there is no dedicated yearly cross-check view.
+6. **Part 5 copy, line by line.** The English text was adapted to the anonymous model and then restyled; a full comparison against Part 5 has not been done.
+7. **Handover (6.3).** A handover guide exists; a named successor has not yet run the monthly routine, and credential transfer has not happened.
+
+## Out of scope by decision, or not software
+Google Workspace spaces, shared drives, organisation settings, calendars, the two mailboxes themselves (Part 1), and acceptance test 5 (recording off) which is a Workspace setting.
+
+
+---
+
 # ISKCON Resolve: gap analysis and effort estimate
 
 Against: `ISKCON-Resolve-build-specification with VV edits.docx` (parts 0 to 6) and the sponsor's plain-language summary.

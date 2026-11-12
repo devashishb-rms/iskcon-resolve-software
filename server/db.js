@@ -53,18 +53,82 @@ CREATE TABLE IF NOT EXISTS email_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, cont
 CREATE INDEX IF NOT EXISTS ix_email_jobs ON email_jobs(state, due);
 `;
 
+/* ---------- migrations ----------
+   Numbered, in order, each applied once (the number is stored in PRAGMA user_version). Before the first pending one, an existing database is copied to
+   <data folder>/backups/premigrate-v<from>-<time>.db. Each step runs in its own transaction: if it fails the step is rolled back and the server refuses to
+   start, rather than running on a half-changed database. A step that manages its own transaction says so (selfTx).
+   To add one: append { v: <next number>, name, up(db) }. Never edit or reorder a step that has already shipped. */
+const INDEXES = `
+CREATE INDEX IF NOT EXISTS ix_contacts_state_last ON contacts(state, last);
+CREATE INDEX IF NOT EXISTS ix_contacts_slot ON contacts(slot);
+CREATE INDEX IF NOT EXISTS ix_cases_closed ON cases(date_closed);
+CREATE INDEX IF NOT EXISTS ix_cases_ombuds ON cases(ombuds_id);
+CREATE INDEX IF NOT EXISTS ix_conv_ombuds_week ON conversations(ombuds_id, week);
+CREATE INDEX IF NOT EXISTS ix_sessions_exp ON sessions(exp);
+CREATE INDEX IF NOT EXISTS ix_sessions_staff ON sessions(staff_id);
+CREATE INDEX IF NOT EXISTS ix_interest_created ON interest(created);
+CREATE INDEX IF NOT EXISTS ix_staff_role_status ON staff(role, status);
+`;
+/* The administrators' activity log: who did what, to which person, when. It never holds visitor data, free text or contents of any kind. */
+const AUDIT = `
+CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, staff_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT);
+CREATE INDEX IF NOT EXISTS ix_audit_at ON audit_log(at);
+`;
+const MIGRATIONS = [
+  { v: 2, name: 'taxonomy: 13 locations, 9 issue categories', up: taxonomyMigrate, selfTx: true },
+  { v: 3, name: 'indexes for the common lookups', up: db => db.exec(INDEXES) },
+  {
+    v: 4,
+    name: 'administrators activity log, and last-seen time on sessions',
+    up: db => {
+      db.exec(AUDIT);
+    },
+  },
+];
+
+function runMigrations(db, file) {
+  const from = db.prepare('PRAGMA user_version').get().user_version;
+  const due = MIGRATIONS.filter(m => m.v > from);
+  if (!due.length) return [];
+  const hasData = db.prepare('SELECT COUNT(*) n FROM staff').get().n > 0;
+  if (file && file !== ':memory:' && hasData) {
+    const dir = path.join(path.dirname(path.resolve(file)), 'backups');
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, `premigrate-v${from}-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+    db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+  }
+  for (const m of due) {
+    if (m.selfTx) {
+      m.up(db);
+      db.exec(`PRAGMA user_version=${m.v}`);
+      continue;
+    }
+    db.exec('BEGIN');
+    try {
+      m.up(db);
+      db.exec(`PRAGMA user_version=${m.v}`);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw new Error(`Migration ${m.v} (${m.name}) failed and was rolled back: ${e.message}`);
+    }
+  }
+  return due.map(m => m.v);
+}
+
 function open(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA synchronous=NORMAL;');
   db.exec(SCHEMA);
-  migrate(db);
+  migrate(db, file);
   db.exec(require('./reports').ANNUAL_VIEW); // the only thing the annual report may read: no ombuds, no exact dates, six regions
   return db;
 }
 
 /* Columns added after the first release. Safe to run on every start. */
 const ADD = {
+  sessions: [['seen', 'INTEGER']], // last use, for the administrators' idle timeout
   staff: [
     ['lvl', "TEXT NOT NULL DEFAULT '{}'"],
     ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"],
@@ -84,7 +148,7 @@ const ADD = {
   survey: [['kind', "TEXT NOT NULL DEFAULT 'ten'"]],
   contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']], // 1 once the ombuds has filed the end-of-conversation report
 };
-function migrate(db) {
+function migrate(db, file) {
   for (const [table, cols] of Object.entries(ADD)) {
     const have = new Set(
       db
@@ -97,11 +161,7 @@ function migrate(db) {
     });
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_staff_invite ON staff(invite_hash) WHERE invite_hash IS NOT NULL');
-  const v = db.prepare('PRAGMA user_version').get().user_version;
-  if (v < 2) {
-    taxonomyMigrate(db);
-    db.exec('PRAGMA user_version=2');
-  } // runs once per database
+  runMigrations(db, file);
 }
 
 /* Version 2: the final specification's locations and issue categories (spec 3.2, 3.3).
@@ -352,6 +412,8 @@ const weekOf = t => {
 module.exports = {
   open,
   migrate,
+  runMigrations,
+  MIGRATIONS,
   loadReference,
   seedSamples,
   hashPassword,

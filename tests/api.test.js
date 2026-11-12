@@ -667,7 +667,7 @@ test('taxonomy migration: old regions and category numbers are remapped once, no
     ['q_lang_en'],
     'counters whose meaning changed are cleared'
   );
-  assert.equal(db2.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(db2.prepare('PRAGMA user_version').get().user_version, D.MIGRATIONS[D.MIGRATIONS.length - 1].v);
   D.migrate(db2);
   assert.equal(get('r1').reg, 'na', 'running it again changes nothing');
   db2.close();
@@ -1583,4 +1583,51 @@ test('offering to serve: validated, no way to learn who is already on the panel,
   let last = 0;
   for (let i = 0; i < 6; i++) last = (await post({ ...good, email: `f${i}@example.org` }, '10.9.0.5')).status;
   assert.equal(last, 429);
+});
+
+test('migration runner: steps apply once and in order, an existing database is backed up first, and a failing step is rolled back', () => {
+  const fs = require('fs'),
+    os = require('os'),
+    path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mig-')),
+    file = path.join(dir, 'resolve.db');
+  const db = D.open(file);
+  D.seedSamples(db);
+  const last = D.MIGRATIONS[D.MIGRATIONS.length - 1].v;
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, last);
+  assert.deepEqual(D.runMigrations(db, file), [], 'nothing is due on an up-to-date database');
+  // an older database: only the steps after its version run, and a backup is taken first
+  db.exec('PRAGMA user_version=2');
+  db.exec('DROP INDEX ix_contacts_state_last');
+  assert.deepEqual(
+    D.runMigrations(db, file),
+    D.MIGRATIONS.filter(m => m.v > 2).map(m => m.v)
+  );
+  assert.ok(
+    db.prepare("SELECT 1 x FROM sqlite_master WHERE name='ix_contacts_state_last'").get(),
+    'the index step ran again'
+  );
+  const backups = fs.readdirSync(path.join(dir, 'backups')).filter(n => n.startsWith('premigrate-v2-'));
+  assert.equal(backups.length, 1, 'a copy was made before migrating');
+  // a step that fails leaves no trace and the version unchanged
+  D.MIGRATIONS.push({
+    v: last + 1,
+    name: 'deliberately broken',
+    up: d => {
+      d.exec('CREATE TABLE half_done(x)');
+      throw new Error('boom');
+    },
+  });
+  try {
+    assert.throws(() => D.runMigrations(db, file), /rolled back: boom/);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, last);
+    assert.equal(
+      db.prepare("SELECT 1 x FROM sqlite_master WHERE name='half_done'").get(),
+      undefined,
+      'the half-made table was rolled back'
+    );
+  } finally {
+    D.MIGRATIONS.pop();
+  }
+  db.close();
 });
