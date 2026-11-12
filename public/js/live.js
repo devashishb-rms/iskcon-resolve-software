@@ -160,7 +160,7 @@ LACT.sendNoSlot=()=>{liveCount('unmet_'+Math.max(0,WHY.indexOf(S.noSlot.why)));l
 /* ---------- staff: sign in and the ombuds workspace ---------- */
 function staffShell(body){
   const u=LV.me&&LV.me.name;
-  return `<header class="site"><div class="wrap bar"><a class="brand" href="#home" aria-label="ISKCON Resolve, home"><span class="logo" role="img" aria-label="ISKCON Resolve"></span></a><nav class="main" aria-label="Main">${u?`<span class="small muted">${esc(u)}</span><button class="btn sm" data-act="logout">Sign out</button>`:`<a href="#home">Visitor site</a>`}</nav></div></header>
+  return `<header class="site"><div class="wrap bar"><a class="brand" href="#home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>ISKCON</b> <span>RESOLVE</span></span></a><nav class="main" aria-label="Main">${u?`<span class="small muted">${esc(u)}</span><button class="btn sm" data-act="logout">Sign out</button>`:`<a href="#home">Visitor site</a>`}</nav></div></header>
   <main class="page"><div class="wrap">${body}</div></main>`}
 function liveStaffView(r){
   if(r.startsWith('join/'))return staffShell(joinView(r.slice(5)));

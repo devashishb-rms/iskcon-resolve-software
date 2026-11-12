@@ -447,3 +447,39 @@ header.site .bar{padding-block:.35rem}
 .cardrow .card{font-size:.97rem;line-height:1.55;margin:0}
 .sec.home .note{max-width:36rem;margin:1.1rem auto 0;font-size:.9rem}
 .sec .grid.g2>.stack:first-child{position:static}
+
+/* ===== ALL PAGES: the same centred system as the home page ===== */
+main.page{padding-bottom:1.5rem}
+main.page .wrap>.stack-lg,main.page .wrap>.stack{margin-inline:auto}
+main.page h1{font-size:clamp(1.5rem,3.6vw,2.05rem);text-align:center;margin-inline:auto;max-width:36rem;text-wrap:balance}
+main.page h1+p,main.page h1+.muted{text-align:center;margin-inline:auto;max-width:38rem;font-size:1rem;color:var(--ink-2,var(--ink))}
+main.page .stepsbar{justify-content:center;margin-bottom:1.1rem}
+main.page .callout{max-width:44rem;margin-inline:auto}
+main.vis h2{font-size:clamp(1.2rem,2.6vw,1.5rem);text-align:center;margin-inline:auto;text-wrap:balance}
+main.vis h2+p,main.vis h2+.muted{text-align:center;margin-inline:auto}
+main.vis h3{font-size:1.05rem}
+main.vis .card h2,main.vis .card h3,main.vis .card h2+p,main.vis fieldset h2,main.vis legend,main.vis details h2,main.vis .panelcard h2{text-align:left;margin-inline:0}
+main.vis .row:not(.between):not(.keep){justify-content:center}
+main.vis .grid.g2,main.vis .grid.g3{margin-inline:auto}
+main.vis .stack>.btn,main.vis .stack-lg>p>.btn.primary{margin-inline:auto}
+footer.site .wrap{text-align:center}
+footer.site .wrap>a{margin-inline:.7rem}
+footer.site .wrap p{margin-inline:auto;max-width:44rem}
+
+/* ===== wordmark beside the logo, for ease of reading ===== */
+.brand{gap:.65rem}
+.brand .wordmark{display:flex;flex-direction:column;line-height:1;font-family:var(--font-body);text-transform:uppercase;color:var(--brand)}
+.brand .wordmark b{font-weight:800;font-size:1.3rem;letter-spacing:.09em}
+.brand .wordmark span{font-weight:600;font-size:1rem;letter-spacing:.2em;margin-top:.22rem}
+@media(max-width:640px){.brand .wordmark b{font-size:1.05rem}.brand .wordmark span{font-size:.8rem}}
+/* page bodies: transitional paragraphs and closing notes centred like the home page; cards, lists and forms stay left for reading */
+main.vis .stack-lg>p,main.vis .stack>p{text-align:center;margin-inline:auto;max-width:40rem}
+main.vis .stack-lg>p.small,main.vis .stack>p.small{max-width:36rem}
+main.vis fieldset.fs{margin-top:1.4rem}main.vis .card fieldset.fs:first-of-type{margin-top:.6rem}
+main.vis .stack-lg>.muted,main.vis .stack>.muted{text-align:center;margin-inline:auto;max-width:36rem}
+/* one shared reading width for the home page's centred text blocks (intro, "Conversations are free", "Established 2002") */
+:root{--home-measure:54rem}
+.hero{max-width:60rem}
+.hero .lead,.hero .herosmall,.sec.home>p{max-width:var(--home-measure);margin-inline:auto}
+.hero .lead{font-size:1.1rem}
+.hero .cta,.hero p{margin-inline:auto}.hero .cta{max-width:none}

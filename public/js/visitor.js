@@ -4,11 +4,11 @@ function siteView(r){
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
   const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, they are drafts not yet reviewed by a language owner, and the confidentiality wording stays in English until it has been translated and reviewed by a person. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
   return `<header class="site"><div class="wrap bar">
-    <a class="brand" href="#home" aria-label="ISKCON Resolve, home"><span class="logo" role="img" aria-label="ISKCON Resolve"></span></a>
+    <a class="brand" href="#home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>ISKCON</b> <span>RESOLVE</span></span></a>
     <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}</nav>
     <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
   </div>${r!=='urgent'&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:''}</header>
-  <main class="page"><div class="wrap">${note}${body}</div></main>
+  <main class="page vis"><div class="wrap">${note}${body}</div></main>
   <footer class="site"><div class="wrap"><a href="#stories">Stories</a><a href="#urgent">Urgent help</a><a href="#privacy">Privacy</a><a href="#contact">For referrers</a>${LIVE?'<a href="#signin">Ombuds sign in</a>':''}<p style="margin-top:.7rem">ISKCON Resolve · confidential ombuds and conflict resolution for the ISKCON community worldwide · established 2002 under charter from the GBC.${LIVE?'':' Prototype with fictional sample people and data.'}</p></div></footer>`;
 }
 
