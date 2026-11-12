@@ -110,3 +110,9 @@ Live now: live records (Records tab), live reports (Admin > Reports), onboarding
 - Consent copy is shown in a language only when ALL consent strings for it are human-reviewed and fresh; otherwise visitors see the English consent copy. Biographies are never translated.
 - Status today: 33 strings, all four non-English languages are machine drafts, 0 reviewed, consent copy held in English everywhere.
 - NOT done: ~7,800 words of visitor copy, the four emails, the forms and the ticket page are still hard-coded English and need extracting into the catalogue; language-in-URL builds; Noto font stacks; Russian +15% layout pass; localised dates. Each needs the string extraction first.
+
+
+## Ombuds onboarding: the front door (built)
+- **Serve as Ombuds** page now shows the whole journey (7 steps: offer, reply, private invitation, onboarding sitting in six parts, review and approval, going live, staying on), what joining asks, and an **Offer to serve** form (name, email, languages, rough location, optional note, consent).
+- Offers are stored in table `interest` (visible only to the Project Manager and Director). **Admin > Interest** lists them; **Invite** turns an offer into the usual private invitation (and deletes the offer); **Decline and delete** removes it. Offers are deleted after 90 days at the latest (nightly purge). The form gives the same answer whether or not an address is already known, so it cannot be used to find out who serves.
+- The rest of the journey already existed: invitation link, six-part wizard (draft saved), submission, Project Manager review (approve or send back), live panel, profile and schedule editing, yearly exclusions.

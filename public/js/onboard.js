@@ -218,18 +218,18 @@ function adminGate(){
   if(!['pm','director'].includes(LV.me.role))return staffShell(`<div class="stack-lg" style="max-width:600px"><h1>This page is for the Project Manager.</h1><div class="row"><a class="btn primary" href="#me">Back to my workspace</a></div></div>`);
   if(!LV2.ad){LV2.ad={tab:'review',list:null,cov:null,inv:{name:'',email:'',err:'',busy:false,link:null},reason:{},msg:'',busy:{}};loadAdmin()}
   return staffShell(adminView())}
-async function loadAdmin(){const A=LV2.ad;try{const j=await api('/admin/ombuds');A.list=j.ombuds;A.reasons=j.reasons;A.google=j.google;A.mail=j.mail;A.cov=await api('/admin/coverage');A.settings=(await api('/admin/settings')).settings}catch(e){A.loadErr=e.message}if(route()==='admin')render()}
+async function loadAdmin(){const A=LV2.ad;try{const j=await api('/admin/ombuds');A.interest=(await api('/admin/interest')).interest;A.list=j.ombuds;A.reasons=j.reasons;A.google=j.google;A.mail=j.mail;A.cov=await api('/admin/coverage');A.settings=(await api('/admin/settings')).settings}catch(e){A.loadErr=e.message}if(route()==='admin')render()}
 const stChip=s=>({live:['ok','Live'],pending:['warn','Waiting for approval'],invited:['brand','Invited'],paused:['','On a break'],closed:['','Closed']}[s]||['',s]);
 function adminView(){const A=LV2.ad;if(!A.list&&!A.loadErr)return loadingBlock('Loading');
   if(A.loadErr)return `<div class="callout bad" role="alert">${esc(A.loadErr)} <button class="btn sm" data-act="adReload">Try again</button></div>`;
   const L=A.list,n=s=>L.filter(o=>o.status===s&&!o.sample).length,waiting=L.filter(o=>o.review);
-  const tabs=[['review',`Review${waiting.length?` (${waiting.length})`:''}`],['panel','The panel'],['cover','Coverage'],['reports','Reports'],['access','Access'],['invite','Invite'],['options','Options']];
+  const ni=(A.interest||[]).length,tabs=[['review',`Review${waiting.length?` (${waiting.length})`:''}`],['interest',`Interest${ni?` (${ni})`:''}`],['panel','The panel'],['cover','Coverage'],['reports','Reports'],['access','Access'],['invite','Invite'],['options','Options']];
   return `<div class="stack-lg"><div><h1>Ombuds onboarding</h1><p class="muted">Invite a new ombuds, review what people send in, and see what the panel covers. People fill in their own details; you approve what visitors will read.</p></div>
    <div class="row"><span class="chip ok">${L.filter(o=>o.status==='live').length} live</span><span class="chip brand">${n('invited')} invited</span><span class="chip warn">${waiting.length} waiting for approval</span><span class="chip">${n('paused')} on a break</span></div>
    ${A.msg?`<div class="callout ok" role="status">${esc(A.msg)}</div>`:''}
    <div class="tabs" role="tablist" aria-label="Admin">${tabs.map(([k,t])=>`<button role="tab" id="adt-${k}" aria-selected="${A.tab===k}" class="${A.tab===k?'on':''}" data-act="adTab" data-t="${k}">${t}</button>`).join('')}</div>
-   <div role="tabpanel">${A.tab==='review'?adReview(waiting):A.tab==='panel'?adPanel(L):A.tab==='cover'?adCover():A.tab==='options'?adOptions():A.tab==='reports'?adReports():A.tab==='access'?adAccess():adInvite()}</div></div>`}
-ACT.adTab=a=>{LV2.ad.tab=a.dataset.t;LV2.ad.msg='';LV.focusId='adt-'+a.dataset.t;render()};
+   <div role="tabpanel">${A.tab==='review'?adReview(waiting):A.tab==='interest'?adInterest():A.tab==='panel'?adPanel(L):A.tab==='cover'?adCover():A.tab==='options'?adOptions():A.tab==='reports'?adReports():A.tab==='access'?adAccess():adInvite()}</div></div>`}
+ACT.adTab=a=>{LV2.ad.tab=a.dataset.t;LV2.ad.msg='';LV.focusId='adt-'+a.dataset.t;render();if(a.dataset.t==='interest'||a.dataset.t==='review')loadAdmin()};   // new offers and submissions arrive while the panel is open
 ACT.adReload=async()=>{LV2.ad.loadErr='';await loadAdmin()};
 async function adDo(path,body,msg){const A=LV2.ad;A.busy[body.id||'x']=true;render();try{await api(path,body);A.msg=msg}catch(e){A.msg='';A.err=e.message;alert(e.message)}A.busy[body.id||'x']=false;await loadAdmin()}
 function adReview(waiting){const A=LV2.ad;
@@ -264,6 +264,13 @@ function adOptions(){const A=LV2.ad;if(!A.settings)return '';
     <div class="stack" role="radiogroup">${s.values.map(v=>`<label class="choice" style="align-items:flex-start;${v.available?'':'opacity:.6'}"><input type="radio" name="opt-${esc(s.key)}" value="${esc(v.value)}" data-act="adSet" data-key="${esc(s.key)}" ${s.value===v.value?'checked':''} ${v.available?'':'disabled'}><span><b>${esc(v.label)}</b>${v.available?'':' <span class="chip">Not available yet</span>'}${s.value===v.value?' <span class="chip ok">Current</span>':''}<br><span class="small muted">${esc(v.help)}</span></span></label>`).join('')}</div></fieldset>`).join('')}
    <p class="small muted" role="status">${esc(A.optMsg||'')}</p></div>`}
 ACT.adSet=async a=>{const A=LV2.ad;try{const j=await api('/admin/settings',{key:a.dataset.key,value:a.value});A.settings=j.settings;A.optMsg='Saved. The change is live.'}catch(e){A.optMsg=e.message}render()};
+function adInterest(){const L=LV2.ad.interest||[],lang=k=>LANGS[k]||k,rg=id=>(REGIONS.find(r=>r.id===id)||{}).label||'';
+  return `<div class="stack" style="max-width:760px"><p class="muted">People who offered to serve through the form on the “Serve as Ombuds” page. Choose “Invite” to turn an offer into a private invitation. Their details are deleted once you invite or decline them, and in any case after 90 days.</p>
+   ${L.length?L.map(r=>`<article class="card stack"><div class="row between"><div><h2 style="font-size:1.2rem">${esc(r.name)}</h2><span class="small muted">${esc(r.email)} · ${new Date(r.created).toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'})}</span></div><div class="row"><span class="chip brand">${r.langs.map(lang).map(esc).join(', ')}</span>${r.loc?`<span class="chip">${esc(rg(r.loc))}</span>`:''}</div></div>
+    ${r.note?`<p>${esc(r.note)}</p>`:'<p class="small muted">No note.</p>'}
+    <div class="row"><button class="btn primary sm" data-act="adInviteFrom" data-id="${esc(r.id)}">Invite</button><a class="btn sm" href="mailto:${esc(r.email)}">Write to them</a><button class="btn sm quiet" data-act="adInterestRemove" data-id="${esc(r.id)}">Decline and delete</button></div></article>`).join(''):'<div class="card"><p class="muted">Nobody has offered to serve at the moment.</p></div>'}</div>`}
+ACT.adInviteFrom=a=>{const A=LV2.ad,r=(A.interest||[]).find(x=>x.id===a.dataset.id);if(!r)return;A.inv=Object.assign(A.inv,{name:r.name,email:r.email,interestId:r.id,err:'',link:null});A.tab='invite';A.msg='';render();window.scrollTo(0,0)};
+ACT.adInterestRemove=async a=>{if(!confirm('Delete this offer? It cannot be undone.'))return;const A=LV2.ad;try{await api('/admin/interest/remove',{id:a.dataset.id});A.interest=A.interest.filter(x=>x.id!==a.dataset.id);A.msg='Deleted.'}catch(e){A.msg=e.message}render()};
 function adInvite(){const I=LV2.ad.inv;
   return `<div class="stack" style="max-width:640px"><div class="card stack"><h2 style="font-size:1.3rem">Invite a new ombuds</h2><p class="muted">Give a name and an email address. You get a private link to send them. They fill in everything else themselves. You never type their details for them.</p>
    <form data-live-form="invite" novalidate class="stack"><div class="fieldrow"><div class="field"><label for="iv-n">Their name (for the greeting)</label><input type="text" id="iv-n" name="name" value="${esc(I.name)}" autocomplete="off"></div><div class="field"><label for="iv-e">Their email address</label><input type="email" id="iv-e" name="email" value="${esc(I.email)}" autocomplete="off" autocapitalize="none"></div></div>
@@ -278,7 +285,7 @@ ACT.ivCopy=()=>{const el=$('#ivlink'),m=$('#ivmsg');if(!el)return;el.select();le
 ACT.adReinvite=async a=>{const A=LV2.ad;try{const j=await api('/admin/reinvite',{id:a.dataset.id});const o=A.list.find(x=>x.id===a.dataset.id)||{};A.inv=Object.assign(A.inv,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:o.invitedName||o.name,sentEmail:o.email,name:'',email:'',err:''});A.tab='invite';render()}catch(e){alert(e.message)}};
 document.addEventListener('submit',async e=>{const f=e.target.closest&&e.target.closest('[data-live-form="invite"]');if(!f||!LIVE)return;e.preventDefault();
   const A=LV2.ad,I=A.inv,fd=Object.fromEntries(new FormData(f).entries());I.name=fd.name||'';I.email=fd.email||'';I.err='';I.busy=true;render();
-  try{const j=await api('/admin/invite',{name:I.name,email:I.email,send:fd.send==='on',role:fd.role||'ombuds'});Object.assign(I,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:I.name,sentEmail:I.email,wantedSend:fd.send==='on',emailed:!!j.emailed,name:'',email:''});await loadAdmin()}
+  try{const j=await api('/admin/invite',{name:I.name,email:I.email,send:fd.send==='on',role:fd.role||'ombuds',interestId:I.interestId||undefined});I.interestId=null;Object.assign(I,{link:location.origin+'/#join/'+j.token,days:j.days,sentName:I.name,sentEmail:I.email,wantedSend:fd.send==='on',emailed:!!j.emailed,name:'',email:''});await loadAdmin()}
   catch(er){I.err=er.message}
   I.busy=false;render()});
 

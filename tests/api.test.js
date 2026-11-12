@@ -682,3 +682,33 @@ test('tiers: off by default and invisible; when on, trainees, mentors, promotion
   assert.equal((await call('GET', '/api/auth/config')).body.mentorTiers, false);
   assert.equal((await as('admin', 'POST', '/api/admin/mentor', { id: 'o1', mentorId: 'o2' })).status, 404, 'off again: hidden again, data kept');
 });
+
+test('offering to serve: validated, no way to learn who is already on the panel, Project Manager only, consumed by the invitation, kept 90 days at most', async () => {
+  const good = { name: 'Rādhā Devī', email: 'Radha@Example.org', langs: ['en', 'hi'], loc: 'inN', note: 'I have mediated for ten years.', consent: true };
+  const post = (o, ip) => fetch(base + '/api/interest', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip || '10.9.0.1' }, body: JSON.stringify(o) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }));
+  const bads = [{ name: '' }, { email: 'nope' }, { langs: [] }, { langs: ['xx'] }, { loc: 'mars' }, { note: 'x'.repeat(601) }, { consent: false }, { consent: 'yes' }];
+  for (let i = 0; i < bads.length; i++) assert.equal((await post({ ...good, ...bads[i] }, '10.9.1.' + i)).status, 400, JSON.stringify(bads[i]).slice(0, 60));
+  assert.equal((await post(good, '10.9.0.3')).status, 200);
+  assert.equal((await post({ ...good, name: 'Someone else' }, '10.9.0.3')).status, 200);                  // same address again: same answer, no second row
+  assert.equal((await post({ ...good, email: 'pm@example.org' }, '10.9.0.3')).status, 200);               // an address that already has an account: same answer, nothing stored
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM interest').get().n, 1);
+  const row = db.prepare('SELECT * FROM interest').get(); assert.equal(row.email, 'radha@example.org'); assert.deepEqual(JSON.parse(row.langs), ['en', 'hi']);
+  // only the Project Manager can read the list
+  assert.equal((await call('GET', '/api/admin/interest')).status, 401);
+  db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('utest9','o9@example.org',?,'ombuds','live','An Ombuds',?)").run(D.hashPassword('nine ombuds password'), Date.now());
+  assert.equal((await call('POST', '/api/login', { email: 'o9@example.org', password: 'nine ombuds password' })).status, 200);
+  assert.equal((await call('GET', '/api/admin/interest', null, true)).status, 403);
+  await call('POST', '/api/logout', {}, true);
+  assert.equal((await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status, 200);
+  const list = await as('admin', 'GET', '/api/admin/interest'); assert.equal(list.status, 200); assert.equal(list.body.interest.length, 1); assert.equal(list.body.interest[0].name, 'Rādhā Devī');
+  // inviting from the list consumes it
+  const inv = await as('admin', 'POST', '/api/admin/invite', { name: 'Rādhā Devī', email: 'radha@example.org', interestId: row.id });
+  assert.equal(inv.status, 200); assert.equal(db.prepare('SELECT COUNT(*) n FROM interest').get().n, 0);
+  // declining removes it; old offers disappear on their own after 90 days
+  await post({ ...good, email: 'two@example.org' }, '10.9.0.4'); const two = db.prepare("SELECT id FROM interest WHERE email='two@example.org'").get();
+  assert.equal((await as('admin', 'POST', '/api/admin/interest/remove', { id: two.id })).status, 200); assert.equal(db.prepare('SELECT COUNT(*) n FROM interest').get().n, 0);
+  db.prepare('INSERT INTO interest(id,created,name,email) VALUES(?,?,?,?)').run('iold', Date.now() - 91 * 86400e3, 'Old', 'old@example.org'); db.prepare('INSERT INTO interest(id,created,name,email) VALUES(?,?,?,?)').run('inew', Date.now() - 5 * 86400e3, 'New', 'new@example.org');
+  server.api.purge(); assert.deepEqual(db.prepare('SELECT id FROM interest').all().map(r => r.id), ['inew']);
+  // a flood from one address is slowed
+  let last = 0; for (let i = 0; i < 6; i++) last = (await post({ ...good, email: `f${i}@example.org` }, '10.9.0.5')).status; assert.equal(last, 429);
+});

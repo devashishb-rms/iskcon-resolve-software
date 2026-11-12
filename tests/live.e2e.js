@@ -173,6 +173,30 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     const im = sentMail.find(m => m.subject === 'Your ISKCON Resolve ombuds profile'); assert.ok(im && im.to === 'gopal@example.org' && im.text.includes(inviteLink.split('#')[1]), 'the invitation was emailed with the same private link');
   });
 
+  await test('Serve as Ombuds: the whole journey is shown, anyone can offer to serve, and the Project Manager invites from the list', async () => {
+    const v = await newPage(); await v.goto(base + '#serve'); await v.waitForSelector('.journey');
+    assert.equal(await v.locator('.journey > li').count(), 7);
+    assert.ok(/Review and approval/.test(await v.locator('.journey').innerText()) && /Your onboarding sitting/.test(await v.locator('.journey').innerText()));
+    assert.ok(!/stand-in|not in the specification/i.test(await v.locator('main').innerText()), 'no placeholder wording');
+    // the form refuses an incomplete offer, then accepts a complete one
+    await v.click('[data-act=sendInterest]'); await v.waitForSelector('text=Please give your name');
+    await v.fill('#int-n', 'Sītā Devī'); await v.fill('#int-e', 'sita@example.org'); await v.click('[data-act=sendInterest]'); await v.waitForSelector('text=Please choose at least one language');
+    await v.check('input[data-act=intLang][value=en]'); await v.check('input[data-act=intLang][value=hi]'); await v.selectOption('#int-l', 'inN'); await v.fill('#int-t', 'Ten years of mediation.');
+    await v.click('[data-act=sendInterest]'); await v.waitForSelector('text=Please tick the box');
+    await v.check('[data-act=intConsent]'); await v.click('[data-act=sendInterest]'); await v.waitForSelector('text=Your message has reached the Project Manager');
+    // the Project Manager sees it and invites from it
+    await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding'); await admin.click('#adt-interest');
+    await admin.waitForSelector('text=Sītā Devī'); assert.ok(/Hindi/.test(await admin.locator('[role=tabpanel]').innerText()));
+    await admin.click('[data-act=adInviteFrom]'); await admin.waitForSelector('#iv-n');
+    assert.equal(await admin.inputValue('#iv-n'), 'Sītā Devī'); assert.equal(await admin.inputValue('#iv-e'), 'sita@example.org');
+    await admin.click('button[type=submit]'); await admin.waitForSelector('#ivlink');
+    await admin.click('#adt-interest'); await admin.waitForSelector('text=Nobody has offered to serve at the moment');
+    // phone width: the journey and the form fit, with no sideways scrolling
+    const ph = await newPage(390, 800); await ph.goto(base + '#serve'); await ph.waitForSelector('.journey');
+    assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  });
+
+
   await test('Options tab: the survey and mentor switches are listed; choices not built yet are shown but disabled', async () => {
     await admin.goto(base + '#admin'); await admin.waitForSelector('text=Ombuds onboarding'); await admin.click('#adt-options');
     await admin.waitForSelector('text=Survey after the conversation');

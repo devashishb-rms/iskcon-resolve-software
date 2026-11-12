@@ -34,7 +34,7 @@ function init(){
      me:{id:'o1',tab:'avail',view:'weeks',wk:0,openDay:null,msg:null,asAdmin:false,form:null,errs:[],win:{from:1080,to:1260},applyFrom:1,applyTo:'weekdays',copyN:1},onb:{inv:{name:'',email:''},msg:null,mq:{lang:'en',region:'inE',gender:'np'},reason:{}},
      inspector:false,modal:null,inbox:null,rot:null,pathState:{node:'start',tags:{}},release:{ver:{en:1,hi:1,bn:1,es:1,ru:1},base:1},checks:{},
      device:{surveyDone:{}},   // what the visitor's own browser remembers. The server never sees it.
-     sv:{a:{},comment:'',err:''},concern:{cat:'',text:'',sent:false},scale:sc,byToken:{}};
+     sv:{a:{},comment:'',err:''},concern:{cat:'',text:'',sent:false},interest:{name:'',email:'',langs:[],loc:'',note:'',consent:false,err:'',sent:false,busy:false},scale:sc,byToken:{}};
   seedAll(S,sc); S.flow=freshFlow(); S.flow.q.lang='en';
   const R=mulberry(Date.now()&0xffff);S.rot=OMBUDS.map(o=>o.id).sort(()=>R()-.5);
   S.inboxes={conc:[{id:'c1',from:'anonymous form, no contact kept',text:'The ombuds seemed distracted for most of the call.',gone:false}]};

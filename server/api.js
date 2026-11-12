@@ -125,6 +125,7 @@ function createApi(db, opts = {}) {
     q("DELETE FROM contact_details WHERE contact_m IN (SELECT m FROM contacts WHERE state='generalised')").run();   // belt and braces
     q("DELETE FROM email_jobs WHERE state<>'pending' AND due < ?").run(now - 30 * A.DAY);
     q('DELETE FROM sessions WHERE exp < ?').run(now);
+    q('DELETE FROM interest WHERE created < ?').run(now - 90 * A.DAY);   // an offer to serve is kept 90 days at most
     return rows.length;
   }
 
@@ -365,8 +366,30 @@ function createApi(db, opts = {}) {
     const role = tiersOn() && b.role === 'trainee' ? 'trainee' : 'ombuds';
     q(`INSERT INTO staff(id,email,role,status,invited_name,name,created,invite_hash,invite_exp,langs,g,reg,utc_off,tz,limit_m) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, email, role, 'invited', name, name, Date.now(), D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, '[]', '', '', 0, 'UTC+0', 3);
+    if (typeof b.interestId === 'string') q('DELETE FROM interest WHERE id=?').run(b.interestId);   // their details now live on their own profile
     return { id, token: tk, days: INVITE_DAYS, emailed: b.send ? await emailInvite(req, ctx, email, name, tk) : false, mail: !!mailer };
   });
+
+  /* ---------- offering to serve as an ombuds (public form) and the Project Manager's list ---------- */
+  route('POST', '/api/interest', (req, b, ctx) => {
+    limit('int:' + ctx.ip, 5, 3600e3);
+    const name = String(b.name || '').trim(), email = String(b.email || '').trim().toLowerCase(), note = String(b.note || '').trim();
+    if (name.length < 2 || name.length > 80) throw bad('Please give your name.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 120) throw bad('That does not look like an email address.');
+    const langs = Array.isArray(b.langs) ? [...new Set(b.langs)] : [];
+    if (!langs.length || langs.length > 8 || !langs.every(l => LANG_IDS.has(l))) throw bad('Please choose at least one language.');
+    const loc = b.loc === '' || b.loc == null ? '' : String(b.loc); if (loc && !REGION_IDS.has(loc)) throw bad('Please choose where in the world you are.');
+    if (note.length > 600) throw bad('Please keep the note under 600 characters.');
+    if (b.consent !== true) throw bad('Please tick the box so we may reply to you.');
+    // the same answer whether or not we already know this address, so the form cannot be used to find out who is on the panel
+    const known = q('SELECT 1 FROM staff WHERE email=?').get(email) || q('SELECT 1 FROM interest WHERE email=?').get(email);
+    if (!known) q('INSERT INTO interest(id,created,name,email,langs,loc,note) VALUES(?,?,?,?,?,?,?)').run('i' + crypto.randomBytes(5).toString('hex'), Date.now(), name, email, JSON.stringify(langs), loc, note);
+    return { ok: true };
+  });
+  route('GET', '/api/admin/interest', req => { requireAdmin(req);
+    return { interest: q('SELECT * FROM interest ORDER BY created DESC').all().map(r => ({ id: r.id, created: r.created, name: r.name, email: r.email, langs: P2(r.langs) || [], loc: r.loc, note: r.note })) }; });
+  route('POST', '/api/admin/interest/remove', (req, b) => { requireAdmin(req); q('DELETE FROM interest WHERE id=?').run(String(b.id || '')); return { ok: true }; });
+
   route('POST', '/api/admin/reinvite', async (req, b, ctx) => {
     requireAdmin(req); const r = rowById(b.id);
     if (!r || r.status !== 'invited') throw bad('Only people who have not yet submitted can be re-invited.');

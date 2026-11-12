@@ -590,3 +590,19 @@ main.vis .legal .clauses{counter-reset:none}
 .legaltable td,.legaltable th{vertical-align:top}
 .legalnav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;justify-content:center;padding-top:1.25rem;border-top:1px solid var(--line);font-size:.95rem}
 .legalnav a{font-weight:600}.legalnav [aria-current]{color:var(--muted);font-weight:600}
+
+/* Serve as Ombuds: the journey as a vertical timeline */
+.journey{list-style:none;counter-reset:j;margin:1.2rem auto 0;padding:0;max-width:44rem;text-align:left}
+.journey>li{position:relative;counter-increment:j;padding:0 0 1.6rem 3.5rem}
+.journey>li::before{content:counter(j);position:absolute;left:0;top:0;width:2.4rem;height:2.4rem;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font-weight:700;font-size:1rem}
+.journey>li:not(:last-child)::after{content:"";position:absolute;left:1.15rem;top:2.6rem;bottom:.2rem;width:2px;background:var(--brand-line)}
+.journey h3{font-size:1.1rem;margin:.15rem 0 .35rem;text-align:left}
+.journey p{text-align:left;margin:.3rem 0 0;max-width:none}
+.journey .jmeta{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .3rem}
+.journey .parts{margin:.7rem 0 0;padding-left:1.2rem;font-size:.95rem}.journey .parts li{margin-top:.5rem;text-align:left}
+main.vis .serve .cta{margin-top:1rem}
+main.vis .serve .asks h3{text-align:left}
+.interestform{max-width:42rem;margin-inline:auto}
+.interestform .fieldrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}
+.langchecks{display:flex;flex-wrap:wrap;gap:.5rem}.langchoice{min-height:44px}
+@media(max-width:700px){.journey>li{padding-left:3rem}}
