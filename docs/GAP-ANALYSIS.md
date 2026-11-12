@@ -75,9 +75,9 @@ Legend: ✅ done and tested · 🟡 partly · ❌ not done · ⛔ out of scope (
 |---|---|---|
 | `cases` and `conversations` tables, closing form (live) | ❌ | Exists in the demo only. Live version needs tables, the 4-step closing form, mentor prompt at conversation 3, wellbeing flag (mentor-only), notes-destroyed confirmation |
 | Three unlinked stores (end-of-call survey, three-week survey, counters) | 🟡 | Counters ✅, one survey ✅. Second survey ❌ |
-| Issue categories | ❌ | Spec has **9 categories ending in "Other"**, child protection removed (becomes a resolution "referred to the Child Protection Office"). Build still has the old nine (child protection as #7, no Other). Update |
-| 14 operational locations and 6 reporting regions | ❌ | Build has 13 regions and different reporting groups (e.g. adds Russia, China, Far East; spec has North/South America, Middle East, Australasia, Russia & Central Asia, Asia). Update and map |
-| Visitor categories (6), handled-as (8 incl. Child Protection referral), risk level (3-question rule, triggers nothing) | 🟡 | Demo has them; add the 8th "handled as"; build live |
+| Issue categories | ✅ done 12 Nov | Spec has **9 categories ending in "Other"**, child protection removed (becomes a resolution "referred to the Child Protection Office"). Build still has the old nine (child protection as #7, no Other). Update |
+| 14 operational locations and 6 reporting regions | ✅ done 12 Nov: the 13 listed (the spec says 14; the user chose the 13 listed), 6 reporting regions | Build has 13 regions and different reporting groups (e.g. adds Russia, China, Far East; spec has North/South America, Middle East, Australasia, Russia & Central Asia, Asia). Update and map |
+| Visitor categories (6), handled-as (8 incl. Child Protection referral), risk level (3-question rule, triggers nothing) | 🟡 | Lists done (8 "handled as" options). Risk rule in the demo; building the live closing form is backlog item 6 |
 | Retention: contacts 30 days, others indefinite | ✅ | Purge job tested. Extend to the optional contact table |
 | Capacity dashboard, funnel review, annual report (suppression below five, "what the report can never say") | ❌ | Demo-only. Live versions need real queries, a **report view that excludes ombuds_id and exact dates**, and suppression enforced in the query, not on screen |
 

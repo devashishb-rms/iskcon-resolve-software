@@ -291,7 +291,7 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
     assert.deepStrictEqual(await page.evaluate(() => S.close.issues), ['0.1', '2.0']);
     await page.click('[data-act=closeNext]');
     // step 3: what the ombuds did
-    assert.strictEqual(await form.locator('[data-act=togSvc]').count(), 7, 'seven case-resolution options');
+    assert.strictEqual(await form.locator('[data-act=togSvc]').count(), 8, 'eight case-resolution options');
     await page.click('[data-act=closeNext]');
     assert.match(await form.locator('.callout.bad').innerText(), /what you did/);
     await page.check('[data-act=togSvc][data-i="1"]'); await page.check('[data-act=togSvc][data-i="6"]');
@@ -424,13 +424,13 @@ const hash = (page, h) => page.evaluate(x => { location.hash = '#' + x; }, h).th
     assert.strictEqual(r.gone, r.all);
   });
 
-  await test('reference data follows the documents: 12 locations, 9 issue groups, 7 resolution options, 13 impacts, the ten-question survey', async () => {
+  await test('reference data follows the final specification: 13 locations, 9 issue groups, 8 resolution options, 13 impacts, the ten-question survey', async () => {
     const r = await page.evaluate(() => ({ reg: REGIONS.map(x => x.label), cats: CATS.map(c => [c[0], c[1].length]), svc: SERVICES, imp: IMPACTS.length, vc: VISITOR_CATS, sv: SURVEY.length, issues: ISSUES.length }));
-    assert.strictEqual(r.reg.length, 13); ['India North / Nepal', 'India South / Sri Lanka', 'India East / Bangladesh', 'India West', 'US and Canada', 'Europe', 'Latin America', 'Africa', 'China', 'Russia', 'South-East Asia', 'Far East / Taiwan'].forEach(l => assert.ok(r.reg.includes(l), l));
-    assert.deepStrictEqual(r.cats.map(c => c[0]), ['Leadership and governance', 'Communication and relationships', 'Harassment and misconduct', 'Service and volunteer issues', 'Financial and legal', 'Spiritual standards', 'Child protection and safeguarding', 'Facilities and environment', 'Organizational development']);
-    assert.deepStrictEqual(r.cats.map(c => c[1]), [8, 6, 8, 8, 8, 8, 4, 5, 6]);
-    assert.deepStrictEqual(r.svc, ['Information provided', 'Coaching', 'Shuttle diplomacy', 'Facilitated dialogue', 'Referral', 'Formal process', 'Listening (no option chosen)']);
-    assert.strictEqual(r.imp, 13); assert.strictEqual(r.vc.length, 6); assert.strictEqual(r.sv, 9); assert.strictEqual(r.issues, 61);
+    assert.strictEqual(r.reg.length, 13); ['India North / Nepal', 'India West', 'India South / Sri Lanka', 'India East / Bangladesh', 'North America', 'Latin America & Caribbean', 'South America', 'Europe', 'Russia & Central Asia', 'Middle East', 'Asia (excl. India, incl. Indonesia & Bali)', 'Africa', 'Australasia'].forEach(l => assert.ok(r.reg.includes(l), l));
+    assert.deepStrictEqual(r.cats.map(c => c[0]), ['Leadership and governance', 'Communication and relationships', 'Harassment and misconduct', 'Service and volunteer issues', 'Financial and legal', 'Spiritual standards', 'Facilities and environment', 'Organisational development', 'Other']);
+    assert.deepStrictEqual(r.cats.map(c => c[1]), [8, 6, 8, 8, 8, 8, 5, 6, 1]);
+    assert.deepStrictEqual(r.svc, ['Information provided', 'Coaching', 'Shuttle diplomacy', 'Facilitated dialogue', 'Referral', 'Formal process', 'Listening (no option chosen)', 'Referred to the Child Protection Office']);
+    assert.strictEqual(r.imp, 13); assert.strictEqual(r.vc.length, 6); assert.strictEqual(r.sv, 9); assert.strictEqual(r.issues, 58);
   });
 
   await test('consent copy is version-locked: release is blocked until all five languages catch up', async () => {

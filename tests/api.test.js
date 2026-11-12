@@ -315,3 +315,29 @@ test('email on: confirmation, plain subject, encrypted at rest, scheduled follow
   createApi(d2, { dbPath: ':memory:' }).purge(); assert.equal(d2.prepare('SELECT COUNT(*) n FROM contact_details').get().n, 0, 'the 30-day purge removes the address');
   } finally { s2.close(); }
 });
+
+/* ---------------- taxonomy migration (version 2) ---------------- */
+test('taxonomy migration: old regions and category numbers are remapped once, nothing identifying is created', () => {
+  const db2 = D.open(':memory:');
+  D.seedSamples(db2);
+  // pretend this is a database from before the final specification
+  db2.exec('PRAGMA user_version=1');
+  const ins = db2.prepare("INSERT INTO staff(id,email,role,status,name,reg,exr,exp_cats,pending,draft,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+  ins.run('r1', 'r1@example.org', 'ombuds', 'live', 'Real One', 'usc', '["usc","oth","ru"]', '[0,6,7,8]', JSON.stringify({ reg: 'sea', exR: ['fe', 'cn'], expCats: [8, 6, 1] }), JSON.stringify({ form: { reg: 'oth', exR: ['ru'], expCats: [7] }, avail: {} }), Date.now());
+  ins.run('r2', 'r2@example.org', 'ombuds', 'live', 'Real Two', 'oth', '[]', '[]', null, null, Date.now());
+  db2.prepare("UPDATE staff SET reg='oth', exr='[\"usc\"]', exp_cats='[]' WHERE id='o5'").run();       // a sample, scrambled to prove it is re-read from the reference data
+  [['usc'], ['oth'], ['lac'], ['fe'], ['']].forEach(([r]) => db2.prepare('INSERT INTO anon_users(region,lang) VALUES(?,?)').run(r, 'en'));
+  db2.prepare("INSERT INTO counters(k,v) VALUES('q_reg_usc',5),('q_cat_6',2),('q_lang_en',9)").run();
+  D.migrate(db2);
+  const get = id => db2.prepare('SELECT * FROM staff WHERE id=?').get(id), J = JSON.parse;
+  const r1 = get('r1');
+  assert.equal(r1.reg, 'na'); assert.deepEqual(J(r1.exr).sort(), ['aus', 'me', 'na', 'rca']); assert.deepEqual(J(r1.exp_cats), [0, 6, 7], 'child protection dropped; 7 to 6; 8 to 7');
+  assert.deepEqual(J(r1.pending), { reg: 'asia', exR: ['asia'], expCats: [7, 1] }); assert.deepEqual(J(r1.draft).form, { reg: '', exR: ['rca'], expCats: [6] });
+  assert.equal(get('r2').reg, '', 'an unknown catch-all region is left blank to be re-chosen');
+  assert.equal(get('o5').reg, 'aus'); assert.deepEqual(J(get('o5').exr), ['aus']); assert.deepEqual(J(get('o5').exp_cats), [3, 6]);
+  assert.deepEqual(db2.prepare('SELECT region FROM anon_users ORDER BY n').all().map(x => x.region), ['na', '', 'lac', 'asia', '']);
+  assert.deepEqual(db2.prepare('SELECT k FROM counters ORDER BY k').all().map(x => x.k), ['q_lang_en'], 'counters whose meaning changed are cleared');
+  assert.equal(db2.prepare('PRAGMA user_version').get().user_version, 2);
+  D.migrate(db2); assert.equal(get('r1').reg, 'na', 'running it again changes nothing');
+  db2.close();
+});

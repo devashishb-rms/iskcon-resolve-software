@@ -52,9 +52,9 @@ Spec is final · option C (ticket link primary + optional email) · skills match
 
 ## BACKLOG, in the order to do it (estimate about 56 to 84 working days in total; see docs/GAP-ANALYSIS.md)
 **Next (the resume point)**
-1. **Browser half of the optional email** (plan in `docs/RESUME-PLAN.md`, step 1): "email me my ticket" card on the confirm screen, masked address + "Remove my email" on the ticket, `#again/<ombudsId>` route, privacy wording only when email is on, live browser tests with a fake mailer.
-2. **Taxonomy update** (RESUME-PLAN step 2): 13 locations, 9 issue categories ending in "Other" (child protection removed), 8 "handled as" options, sample ombuds remapped, one-time server migration, update old-list assertions in `tests/e2e.js`.
-3. Run all test suites, database backup, then deploy (ask first).
+1. ~~**Browser half of the optional email**~~ **DONE 12 Nov (commit ccc5555)**; originally:  (plan in `docs/RESUME-PLAN.md`, step 1): "email me my ticket" card on the confirm screen, masked address + "Remove my email" on the ticket, `#again/<ombudsId>` route, privacy wording only when email is on, live browser tests with a fake mailer.
+2. ~~**Taxonomy update**~~ **DONE 12 Nov (uncommitted until the next commit; see git log)** (RESUME-PLAN step 2): 13 locations, 9 issue categories ending in "Other" (child protection removed), 8 "handled as" options, sample ombuds remapped, one-time server migration, update old-list assertions in `tests/e2e.js`.
+3. Test suites all green (19 API, 17 live browser, 59 demo). **Remaining: take a database backup, then deploy with deploy/deploy.sh (ask the user first).** The taxonomy migration runs automatically on the first start after deploy.
 
 **Then, in this order**
 4. Shared **settings table + Options tab** in the admin panel (holds the survey switch and the mentor-tier switch).

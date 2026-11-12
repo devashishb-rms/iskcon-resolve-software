@@ -1,15 +1,14 @@
 /* ===== Reference data taken from the build specification (sections 3.2, 3.3) ===== */
-/* Regions follow the closing-form document (12 locations). "Elsewhere" is an addition of this prototype: the document has no home for the Middle East or Australasia. */
+/* Locations follow the final build specification (3.3): thirteen are listed (the text says fourteen). They report as six regions. To add a location later, add one line here: everything else reads this list. */
 const REGIONS=[
- {id:'inN',label:'India North / Nepal',rep:'India'},{id:'inS',label:'India South / Sri Lanka',rep:'India'},
- {id:'inE',label:'India East / Bangladesh',rep:'India'},{id:'inW',label:'India West',rep:'India'},
- {id:'usc',label:'US and Canada',rep:'Americas'},{id:'lac',label:'Latin America',rep:'Americas'},
- {id:'eu',label:'Europe',rep:'Europe and Russia'},{id:'ru',label:'Russia',rep:'Europe and Russia'},
- {id:'af',label:'Africa',rep:'Africa'},
- {id:'cn',label:'China',rep:'Asia-Pacific'},{id:'sea',label:'South-East Asia',rep:'Asia-Pacific'},{id:'fe',label:'Far East / Taiwan',rep:'Asia-Pacific'},
- {id:'oth',label:'Elsewhere (e.g. Middle East, Australasia)',rep:'Elsewhere'}];
+ {id:'inN',label:'India North / Nepal',rep:'India'},{id:'inW',label:'India West',rep:'India'},
+ {id:'inS',label:'India South / Sri Lanka',rep:'India'},{id:'inE',label:'India East / Bangladesh',rep:'India'},
+ {id:'na',label:'North America',rep:'Americas'},{id:'lac',label:'Latin America & Caribbean',rep:'Americas'},{id:'sa',label:'South America',rep:'Americas'},
+ {id:'eu',label:'Europe',rep:'Europe'},{id:'rca',label:'Russia & Central Asia',rep:'Europe'},
+ {id:'me',label:'Middle East',rep:'Rest of Asia & Middle East'},{id:'asia',label:'Asia (excl. India, incl. Indonesia & Bali)',rep:'Rest of Asia & Middle East'},
+ {id:'af',label:'Africa',rep:'Africa'},{id:'aus',label:'Australasia',rep:'Australasia'}];
 const REG=Object.fromEntries(REGIONS.map(r=>[r.id,r]));
-const REP_REGIONS=['India','Americas','Europe and Russia','Africa','Asia-Pacific','Elsewhere'];
+const REP_REGIONS=['India','Americas','Europe','Rest of Asia & Middle East','Africa','Australasia'];
 const LANGS={en:'English',hi:'Hindi',bn:'Bengali',es:'Spanish',ru:'Russian',pt:'Portuguese',ta:'Tamil',gu:'Gujarati'};
 const UI_LANGS=[['en','English'],['hi','हिन्दी'],['bn','বাংলা'],['es','Español'],['ru','Русский']];
 const LOCALE={en:'en-GB',hi:'hi-IN',bn:'bn-BD',es:'es-ES',ru:'ru-RU'};
@@ -21,15 +20,15 @@ const CATS=[
  ['Service and volunteer issues',['Service assignment','Role ambiguity','Service removal','Training/development','Resignation','Burnout','Recognition','Volunteer management']],
  ['Financial and legal',['Financial dealings','Donations','Compensation/benefits/retirement','Misuse of funds','Property issues','Intellectual property','Criminal activity','ISKCON law and policy']],
  ['Spiritual standards',['Guru–disciple issues','Standards of conduct','Scriptural interpretation','Sadhana','Deity worship','Guru groupism/canvassing','Vaishnava etiquette','Initiation-related concerns/blocking initiation']],
- ['Child protection and safeguarding',['Child protection','Vulnerable adults','Boundary violations','Safety concerns']],
  ['Facilities and environment',['Accommodations','Cleanliness','Security','Noise','Health and safety']],
- ['Organizational development',['Temple restructuring','Construction','Outreach strategy','Funding priorities','Organizational culture','Change management']]];
+ ['Organisational development',['Temple restructuring','Construction','Outreach strategy','Funding priorities','Organizational culture','Change management']],
+ ['Other',['Other']]];
 const ISSUES=[];CATS.forEach((c,i)=>c[1].forEach((s,j)=>ISSUES.push({code:i+'.'+j,cat:i,sub:s})));
 const ISSUE=Object.fromEntries(ISSUES.map(x=>[x.code,x]));
 const hasCat=(c,i)=>c.issues.some(k=>ISSUE[k].cat===i);
 const VISITOR_CATS=['Top leadership','Middle leadership','Temple devotees / initiated congregation','Congregation','Employee','Public'];
 /* Case resolution (section 10 of the document): what the ombuds did. Any number can apply. */
-const SERVICES=['Information provided','Coaching','Shuttle diplomacy','Facilitated dialogue','Referral','Formal process','Listening (no option chosen)'];
+const SERVICES=['Information provided','Coaching','Shuttle diplomacy','Facilitated dialogue','Referral','Formal process','Listening (no option chosen)','Referred to the Child Protection Office'];
 /* Perceived or stated adverse impacts: optional, taken from the NASA tracker you attached. */
 const IMPACTS=['Acute emotional health (increased stress, lowered morale)','Elevated emotional health (e.g. high stress, anxiety, depression)','Physical health (e.g. sleep, high blood pressure, panic attacks)','Damaging professional reputation','Impact on the organization’s reputation or relationships','Reduced engagement, effectiveness or service','Less team interaction, active avoidance','Seeking outside employment or leaving','Increased absenteeism','Impeding the mission (work not getting done)','Significant or unnecessary delay','Excessive time required by senior leaders','Work process or delivery (e.g. quality, delays)'];
 const HEARD=['A friend','A temple leader','Someone who refers people (counsellor, teacher)','Social media','A web search','Other'];
@@ -52,27 +51,27 @@ const SV_COMMENT='Please consider adding some additional feedback or comments. O
 const OMBUDS=[
  {id:'o1',name:'Mahādeva Dāsa',g:'m',reg:'inW',off:330,tz:'India (UTC+5:30)',langs:['en','hi','gu'],limit:3,days:[2,4,6],start:18,n:2,exR:['inW'],exT:[],speaks:'anyone',col:'#0e5a66',w:3,
   bio:'I spent thirty years in temple management before I learned that listening is harder than deciding. I will not rush you.'},
- {id:'o2',name:'Sarasvatī Devī Dāsī',g:'f',reg:'usc',off:-300,tz:'US Eastern (UTC−5)',langs:['en','es'],limit:4,days:[1,3,6],start:19,n:2,exR:['usc'],exT:['Sexual harassment/assault'],speaks:'anyone',col:'#7a3e8f',w:4,
+ {id:'o2',name:'Sarasvatī Devī Dāsī',g:'f',reg:'na',off:-300,tz:'US Eastern (UTC−5)',langs:['en','es'],limit:4,days:[1,3,6],start:19,n:2,exR:['na'],exT:['Sexual harassment/assault'],speaks:'anyone',col:'#7a3e8f',w:4,
   bio:'A mediator by profession and a mother of three. I like quiet, concrete conversations that end with a next step.'},
  {id:'o3',name:'Nityānanda Dāsa',g:'m',reg:'inE',off:330,tz:'India (UTC+5:30)',langs:['bn','en','hi'],limit:3,days:[1,5,0],start:17,n:3,exR:['inE'],exT:['GBC/Regional/Temple authority issues'],speaks:'anyone',col:'#9a4a14',w:3,
   bio:'Bengali is my first language and the one I cry in. If that is yours too, we can begin there.'},
- {id:'o4',name:'Lalitā Devī Dāsī',g:'f',reg:'eu',off:60,tz:'Central Europe (UTC+1)',langs:['en','ru'],limit:2,days:[2,3,0],start:18,n:2,exR:['eu','ru'],exT:[],speaks:'women',col:'#1c6e4a',w:2,
+ {id:'o4',name:'Lalitā Devī Dāsī',g:'f',reg:'eu',off:60,tz:'Central Europe (UTC+1)',langs:['en','ru'],limit:2,days:[2,3,0],start:18,n:2,exR:['eu','rca'],exT:[],speaks:'women',col:'#1c6e4a',w:2,
   bio:'I work with women who feel unheard. I speak plainly and I do not mind silence.'},
- {id:'o5',name:'Govinda Dāsa',g:'m',reg:'oth',off:600,tz:'Australia East (UTC+10)',langs:['en'],limit:6,days:[1,2,3,4],start:19,n:2,exR:['oth'],exT:[],speaks:'anyone',col:'#2d5bb0',w:6,
+ {id:'o5',name:'Govinda Dāsa',g:'m',reg:'aus',off:600,tz:'Australia East (UTC+10)',langs:['en'],limit:6,days:[1,2,3,4],start:19,n:2,exR:['aus'],exT:[],speaks:'anyone',col:'#2d5bb0',w:6,
   bio:'Former schoolteacher. I explain things in order, and I will tell you honestly when something is beyond what I can help with.'},
  {id:'o6',name:'Rādhikā Devī Dāsī',g:'f',reg:'inS',off:330,tz:'India (UTC+5:30)',langs:['ta','en','hi'],limit:3,days:[3,6,0],start:17,n:3,exR:['inS'],exT:['Initiation-related concerns/blocking initiation'],speaks:'anyone',col:'#a1306a',w:3,
   bio:'I have been on both sides of a temple dispute. That is why I stay on neither.'},
- {id:'o7',name:'Ananta Dāsa',g:'m',reg:'ru',off:180,tz:'Moscow (UTC+3)',langs:['ru','en'],limit:3,days:[2,4,5],start:18,n:2,exR:['ru'],exT:[],speaks:'anyone',col:'#4a5f7a',w:3,
+ {id:'o7',name:'Ananta Dāsa',g:'m',reg:'rca',off:180,tz:'Moscow (UTC+3)',langs:['ru','en'],limit:3,days:[2,4,5],start:18,n:2,exR:['rca'],exT:[],speaks:'anyone',col:'#4a5f7a',w:3,
   bio:'Говорю по-русски и по-английски. Можно начать с любого места: не обязательно по порядку.'},
- {id:'o8',name:'Mādhavī Devī Dāsī',g:'f',reg:'lac',off:-180,tz:'Brazil (UTC−3)',langs:['es','pt','en'],limit:4,days:[1,4,6],start:19,n:2,exR:['lac'],exT:['Financial dealings'],speaks:'anyone',col:'#b0561f',w:4,
+ {id:'o8',name:'Mādhavī Devī Dāsī',g:'f',reg:'sa',off:-180,tz:'Brazil (UTC−3)',langs:['es','pt','en'],limit:4,days:[1,4,6],start:19,n:2,exR:['sa'],exT:['Financial dealings'],speaks:'anyone',col:'#b0561f',w:4,
   bio:'Trabajo con comunidades pequeñas, donde todos se conocen. Sé lo difícil que es hablar de eso.'},
  {id:'o9',name:'Śyāma Dāsa',g:'m',reg:'af',off:120,tz:'South Africa (UTC+2)',langs:['en'],limit:2,days:[3,5],start:18,n:2,exR:['af'],exT:[],speaks:'anyone',col:'#376a3a',w:0,
   bio:'I am newer to this work and I take few conversations. I give each one my full attention.'},
- {id:'o10',name:'Kaviraja Dāsa',g:'m',reg:'usc',off:-480,tz:'US Pacific (UTC−8)',langs:['en','es'],limit:3,days:[2,3,0],start:18,n:2,exR:['usc'],exT:['Criminal activity'],speaks:'anyone',col:'#6b4a2b',w:3,
+ {id:'o10',name:'Kaviraja Dāsa',g:'m',reg:'na',off:-480,tz:'US Pacific (UTC−8)',langs:['en','es'],limit:3,days:[2,3,0],start:18,n:2,exR:['na'],exT:['Criminal activity'],speaks:'anyone',col:'#6b4a2b',w:3,
   bio:'I come from a business background. I am good with numbers, contracts and awkward silences.'},
- {id:'o11',name:'Vṛndā Devī Dāsī',g:'f',reg:'oth',off:240,tz:'Gulf (UTC+4)',langs:['en','hi'],limit:3,days:[0,2,4],start:19,n:2,exR:['oth','inN'],exT:[],speaks:'anyone',col:'#8c2f3a',w:3,
+ {id:'o11',name:'Vṛndā Devī Dāsī',g:'f',reg:'me',off:240,tz:'Gulf (UTC+4)',langs:['en','hi'],limit:3,days:[0,2,4],start:19,n:2,exR:['me','inN'],exT:[],speaks:'anyone',col:'#8c2f3a',w:3,
   bio:'I live between two cultures, so I try not to assume yours.'},
- {id:'o12',name:'Candraśekhara Dāsa',g:'m',reg:'sea',off:420,tz:'Indonesia (UTC+7)',langs:['en','bn'],limit:2,days:[6,0],start:16,n:3,exR:['sea'],exT:['Sexual harassment/assault'],speaks:'anyone',col:'#2f6b78',w:0,
+ {id:'o12',name:'Candraśekhara Dāsa',g:'m',reg:'asia',off:420,tz:'Indonesia (UTC+7)',langs:['en','bn'],limit:2,days:[6,0],start:16,n:3,exR:['asia'],exT:['Sexual harassment/assault'],speaks:'anyone',col:'#2f6b78',w:0,
   bio:'Weekends only. I live far from most temples, which sometimes helps.'}];
 const OM=Object.fromEntries(OMBUDS.map(o=>[o.id,o]));
 
@@ -91,7 +90,7 @@ const EXTRA={
  o2:{legal:'Sarah Jennings',expCats:[1, 2],seva:'Congregation leader',temple:'New York temple',city:'New York',skills:['Mediation','Facilitated dialogue','Women’s concerns'],domains:['Law','Counselling and psychology'],yrs:'10–20',oyrs:'5+',lvl:{en:'native',es:'fluent'},show:{seva:false,temple:false,city:false}},
  o3:{legal:'Nitai Chandra Ghosh',expCats:[0, 1],seva:'Regional secretary',temple:'Mayapur',city:'Mayapur',skills:['Active listening','Pastoral care','Cross-cultural communication'],domains:['Education','Temple management'],yrs:'20+',oyrs:'2–5',lvl:{bn:'native',en:'fluent',hi:'fluent'},show:{seva:true,temple:false,city:false}},
  o4:{legal:'Larisa Petrova',expCats:[2, 1],seva:'Counsellor',temple:'Vienna community',city:'Vienna',skills:['Trauma-aware listening','Women’s concerns','Active listening'],domains:['Counselling and psychology','Healthcare'],yrs:'10–20',oyrs:'2–5',lvl:{en:'fluent',ru:'native'},show:{seva:false,temple:false,city:false}},
- o5:{legal:'Gordon Hale',expCats:[3, 7],seva:'Educator',temple:'Melbourne temple',city:'Melbourne',skills:['Coaching','Active listening','Mediation'],domains:['Education'],yrs:'10–20',oyrs:'<2',lvl:{en:'native'},show:{seva:false,temple:false,city:true}},
+ o5:{legal:'Gordon Hale',expCats:[3, 6],seva:'Educator',temple:'Melbourne temple',city:'Melbourne',skills:['Coaching','Active listening','Mediation'],domains:['Education'],yrs:'10–20',oyrs:'<2',lvl:{en:'native'},show:{seva:false,temple:false,city:true}},
  o6:{legal:'Radha Krishnan',expCats:[5, 0],seva:'Temple vice-president',temple:'Chennai temple',city:'Chennai',skills:['Mediation','Conflict de-escalation','Pastoral care'],domains:['Temple management','Social work'],yrs:'20+',oyrs:'5+',lvl:{ta:'native',en:'fluent',hi:'fluent'},show:{seva:false,temple:false,city:false}},
  o7:{legal:'Anton Volkov',expCats:[1, 5],seva:'Preacher and outreach',temple:'Moscow temple',city:'Moscow',skills:['Active listening','Cross-cultural communication'],domains:['IT and engineering'],yrs:'5–10',oyrs:'<2',lvl:{ru:'native',en:'fluent'},show:{seva:false,temple:false,city:false}},
  o8:{legal:'Marina Souza',expCats:[3, 1],seva:'Community leader',temple:'São Paulo community',city:'São Paulo',skills:['Pastoral care','Youth and student care','Cross-cultural communication'],domains:['Social work','Education'],yrs:'10–20',oyrs:'2–5',lvl:{es:'native',pt:'native',en:'fluent'},show:{seva:false,temple:false,city:false}},
@@ -119,13 +118,13 @@ const weekOf=t=>{const x=new Date(t);x.setUTCHours(0,0,0,0);x.setUTCDate(x.getUT
    scale (optional, from ?scale=N in the address) seeds N closed cases instead of 143, to show the app holding up at volume. */
 function seedAll(S,scale){
   const R=mulberry(2002), pick=a=>a[Math.floor(R()*a.length)], wpick=(items,ws)=>{let t=ws.reduce((a,b)=>a+b,0),x=R()*t;for(let i=0;i<items.length;i++){x-=ws[i];if(x<0)return items[i]}return items[items.length-1]};
-  const regW={inE:30,inW:18,inN:14,inS:10,usc:22,lac:7,eu:14,ru:7,oth:5,sea:6,af:6,cn:2,fe:2};
+  const regW={inE:30,inW:18,inN:14,inS:10,na:22,lac:7,eu:14,rca:7,me:3,asia:10,af:6,aus:2};
   let regs=[];
   if(scale){const k=Object.keys(regW),w=k.map(x=>regW[x]);for(let i=0;i<scale;i++)regs.push(wpick(k,w))}
   else{Object.entries(regW).forEach(([k,n])=>{for(let i=0;i<n;i++)regs.push(k)});
     for(let i=regs.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[regs[i],regs[j]]=[regs[j],regs[i]]}}
   const now=Date.now(); const cases=[],convs=[],touches=[];
-  const catW=[20,28,14,22,16,20,4,5,6],svcW=[30,34,10,10,12,6,28];
+  const catW=[20,28,14,22,16,20,5,6,3],svcW=[30,34,10,10,12,6,28,0];
   regs.forEach((rid,i)=>{
     const recent=R()<0.13; const closed=now-(recent?R()*30:30+R()*335)*DAY;
     const nconv=wpick([1,2,3,4,5,6],[60,22,10,5,2,1]);
@@ -175,5 +174,5 @@ function seedAll(S,scale){
     q_gen_m:38,q_gen_f:61,q_gen_np:21,
     site_en:380,site_hi:92,site_bn:61,site_es:48,site_ru:39,
     path_E1:28,path_E2:41,path_E3:22,path_E4:17,path_E5:6,path_E6:11,path_E7:19};
-  const rq={inE:26,inW:15,inN:11,inS:8,usc:24,lac:6,eu:12,ru:6,oth:3,sea:5,af:4,cn:1,fe:1};Object.entries(rq).forEach(([k,v])=>S.counters['q_reg_'+k]=v);
+  const rq={inE:26,inW:15,inN:11,inS:8,na:24,lac:6,eu:12,rca:6,me:2,asia:7,af:4,aus:1};Object.entries(rq).forEach(([k,v])=>S.counters['q_reg_'+k]=v);
 }

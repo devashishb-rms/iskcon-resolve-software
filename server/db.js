@@ -58,6 +58,38 @@ function migrate(db) {
     cols.forEach(([n, t]) => { if (!have.has(n)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${n} ${t}`); });
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_staff_invite ON staff(invite_hash) WHERE invite_hash IS NOT NULL');
+  const v = db.prepare('PRAGMA user_version').get().user_version;
+  if (v < 2) { taxonomyMigrate(db); db.exec('PRAGMA user_version=2'); }   // runs once per database
+}
+
+/* Version 2: the final specification's locations and issue categories (spec 3.2, 3.3).
+   Regions: usc to na; ru to rca; cn, sea, fe to asia; the old catch-all "oth" is unknown for a visitor (blank), a named place for the two samples that used it,
+   and means both Middle East and Australasia inside someone's "will not take matters from" list. lac, eu, af and the India regions keep their ids.
+   Issue categories were numbered 0..8: child protection (6) is gone, so 7 becomes 6 and 8 becomes 7; the new "Other" is 8. */
+const REGION_MAP = { usc: 'na', ru: 'rca', cn: 'asia', sea: 'asia', fe: 'asia' };
+const mapRegion = (r, id) => r === 'oth' ? ({ o5: 'aus', o11: 'me' }[id] || '') : (REGION_MAP[r] || r || '');
+const mapExclusions = list => [...new Set((Array.isArray(list) ? list : []).flatMap(r => r === 'oth' ? ['me', 'aus'] : [REGION_MAP[r] || r]))];
+const mapCats = list => [...new Set((Array.isArray(list) ? list : []).filter(i => i !== 6).map(i => i > 6 ? i - 1 : i))];
+function remapForm(f, id) { if (f && typeof f === 'object') { f.reg = mapRegion(f.reg, id); f.exR = mapExclusions(f.exR); f.expCats = mapCats(f.expCats); } return f; }
+function taxonomyMigrate(db) {
+  const jp = x => { try { return JSON.parse(x); } catch (e) { return null; } };
+  db.exec('BEGIN');
+  try {
+    const up = db.prepare('UPDATE staff SET reg=?, exr=?, exp_cats=?, pending=?, draft=? WHERE id=?');
+    db.prepare('SELECT id, reg, exr, exp_cats, pending, draft FROM staff').all().forEach(r => {
+      const pend = jp(r.pending), draft = jp(r.draft);
+      if (pend) remapForm(pend, r.id);
+      if (draft && draft.form) remapForm(draft.form, r.id);
+      up.run(mapRegion(r.reg, r.id), J(mapExclusions(jp(r.exr))), J(mapCats(jp(r.exp_cats))), pend ? J(pend) : null, draft ? J(draft) : null, r.id);
+    });
+    const ua = db.prepare('UPDATE anon_users SET region=? WHERE n=?');
+    db.prepare('SELECT n, region FROM anon_users').all().forEach(r => { const m = mapRegion(r.region, ''); if (m !== r.region) ua.run(m, r.n); });
+    db.exec("DELETE FROM counters WHERE k LIKE 'q_reg_%' OR k LIKE 'q_cat_%'");   // their meaning changed with the new lists
+    // the sample ombuds follow the reference data exactly (real, converted accounts have sample=0 and are left alone)
+    const { OMBUDS } = loadReference(), us = db.prepare('UPDATE staff SET reg=?, exr=?, exp_cats=? WHERE id=? AND sample=1');
+    OMBUDS.forEach(o => us.run(o.reg, J(o.exR || []), J(o.expCats || []), o.id));
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
 /* The reference lists (regions, languages, ...) live in public/js/data.js for the browser. Read them from there so the two never drift. */
@@ -126,4 +158,4 @@ function publicOmbuds(o) {
 
 const weekOf = t => { const x = new Date(t); x.setUTCHours(0, 0, 0, 0); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.getTime(); };
 
-module.exports = { open, loadReference, seedSamples, hashPassword, checkPassword, sha, toOmbuds, publicOmbuds, weekOf, J };
+module.exports = { open, migrate, loadReference, seedSamples, hashPassword, checkPassword, sha, toOmbuds, publicOmbuds, weekOf, J };
