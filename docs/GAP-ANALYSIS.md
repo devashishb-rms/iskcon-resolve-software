@@ -154,10 +154,10 @@ Units are **working days for one experienced developer** (my own pace is faster 
 7. #12 copy, #13 Google, #14 hardening, #15 handover.
 
 ## 4. Questions for you
+(The spec is final: the sponsor's call with the ombuds expert has happened and reconfirmed it, so nothing below waits on further spec changes.)
 1. **Visitor identity (section 1): A, B or C?**
 2. **Surveys:** keep the 10-question Ombuds Services Survey, or switch to the spec's 4 + 15 questions? (Please supply the 19 questions.)
 3. **Taxonomy:** adopt the spec's 14 locations and 9 categories? Confirm the three points in spec 3.2.
 4. **No-JavaScript:** is it a hard launch requirement (acceptance test 4)? It is the most expensive architectural item.
 5. **Mentor and trainee tiers:** needed at launch, or later?
 6. **Two-step sign-in:** Google sign-in only (their Google 2-step applies), or build TOTP for password users too?
-7. **Sponsor call on the 30th:** hold the estimate until after it?

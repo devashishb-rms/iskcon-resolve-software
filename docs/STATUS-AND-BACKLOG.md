@@ -28,7 +28,7 @@ Create an admin on the server:
   - **Scope decided (12 Nov): booking service and records ONLY.** The Google Workspace setup in part 1 (discussion spaces, shared drives, organisation-wide settings, email accounts) is out of scope. Still check part 1 for what the software itself must support: calendars, the two inboxes, recurring reports, ombuds onboarding and offboarding, retention.
 - [x] Visitor intake (two optional questions) + ranked matching: DONE, tested, committed; not yet deployed to the server.
 - [ ] **"Assign me an ombuds" path** (sponsor summary: visitors either get assigned an ombuds OR browse bios). Only browse/narrow exist today.
-- [ ] Sponsor's summary is part of the requirements scope together with the DOCX (see memory: sponsor-requirements-summary). Spec may change after the sponsor's call with the ombuds expert on the 30th.
+- [ ] Sponsor's summary is part of the requirements scope together with the DOCX (see memory: sponsor-requirements-summary). The spec is FINAL: the sponsor's call with the ombuds expert has happened and reconfirmed scope and specs, with no changes.
 - [ ] Ombuds closing form, case records, mentor prompt, annual report, inboxes, access levels, in the live version (still demo-only).
 - [ ] Real invitation email (needs an email service; today the PM copies the private link).
 - [ ] scripts/google-auth.js for the Meet account; test Meet and Google sign-in end to end.
