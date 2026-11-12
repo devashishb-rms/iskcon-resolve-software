@@ -82,6 +82,7 @@ Amazon Linux 2023 on a t3.micro in `ap-southeast-2`; address `https://13-211-69-
 | Weekly at launch, then monthly | Look at the funnel and capacity (the live reports are on the backlog; for now the counters table) |
 | Quarterly | Access review: who has a login and why (`scripts/create-user.js` can list nothing; check **Admin > The panel**); confirm backups restore (section 7); confirm nothing older than 30 days holds an exact time (`scripts/backup-check.js` prints this) |
 | Yearly | Each ombuds confirms their exclusions (a banner appears after about 11 months); the Director reviews conflict declarations |
+| Mentors, trainees, offboarding, access review | **Admin > Options** turns the optional Trainee and Mentor tiers on. Then: invite as Trainee or Ombuds, "Make mentor" in the panel, choose a mentor before approving. **Offboard** (panel) and **Admin > Access** (quarterly review) are always there. A mentor sees counts and flags only |
 | Surveys / mentor tiers | **Admin > Options** (only choices that are built can be selected) |
 | Survey questions / how a matter ended | Edit `server/forms.json` (or the file named in `FORMS_FILE`), run `npm run check-forms`, redeploy, restart. The spec surveys then become selectable in **Admin > Options**, and the closing form asks "how did it end?" |
 

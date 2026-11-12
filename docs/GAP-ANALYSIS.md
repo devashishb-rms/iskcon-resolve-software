@@ -40,14 +40,14 @@ Legend: ✅ done and tested · 🟡 partly · ❌ not done · ⛔ out of scope (
 ### Part 1: internal setup (⛔ mostly out of scope; software-side pieces only)
 | Requirement | Status | Note |
 |---|---|---|
-| Four permission tiers (Trainee, Ombuds, Mentor, Director) | 🟡 | Ombuds/Director/PM only. Mentor view (mentee counts, reflections, wellbeing flags, "passed three conversations") and trainee tier missing |
+| Four permission tiers (Trainee, Ombuds, Mentor, Director) | ✅ built 13 Nov, optional (Admin > Options) | Trainee and Mentor tiers, mentor view of counts and flags only, "who can see what" screen. Practice reflections stay in the mentors' shared drive |
 | Two-step sign-in for ombuds | ✅ by decision | Provided by Google sign-in (their Google account's 2-step). Password sign-in stays available without a second step, by the user's choice |
 | Calendar rules: 60 + 20 min, 48 h, 5 weeks, per-booking video link, monthly limit | ✅ | Limit is *enforced* (better than the spec's Google known gap) |
 | "Usually free within N days", never a live grid | ✅ | |
 | schedule@ / concerns@ inboxes | ⛔/🟡 | Mailboxes are Workspace. Site has the "can't find a time" counter (no text) and an anonymous concerns form. Add the two addresses and auto-reply text to the Contact page |
 | Onboarding in one sitting (photo, bio, region, tz, languages, limit, exclusions, mentor, 3 acknowledgements) | 🟡 | Have all except **photograph, mentor assignment, the three signed acknowledgements** |
 | Rhythm of reports and the quarterly access-review checklist | ❌ | Needs the live reports (see Part 3) plus a checklist screen |
-| Offboarding (withdraw profile first, honour bookings, notes destroyed, close account) | 🟡 | Pause exists. Add "close account" with the checklist and a handover-bookings view |
+| Offboarding (withdraw profile first, honour bookings, notes destroyed, close account) | ✅ built 13 Nov | Enforced checklist in Admin > The panel |
 
 ### Part 2: the web interface
 | Requirement | Status | Note |

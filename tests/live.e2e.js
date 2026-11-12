@@ -179,8 +179,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     assert.ok(await admin.locator('input[name=opt-survey_variant][value=ten]').isChecked());
     assert.ok(await admin.locator('input[name=opt-survey_variant][value=spec]').isDisabled());
     assert.ok(await admin.locator('input[name=opt-mentor_tiers][value=off]').isChecked());
-    assert.ok(await admin.locator('input[name=opt-mentor_tiers][value=on]').isDisabled());
-    assert.equal(await admin.locator('text=Not available yet').count(), 2);
+    assert.ok(!(await admin.locator('input[name=opt-mentor_tiers][value=on]').isDisabled()), 'the mentor and trainee tiers can be switched on');
+    assert.equal(await admin.locator('text=Not available yet').count(), 1, 'only the spec surveys wait (no questions in this test server)');
     await admin.click('input[name=opt-survey_variant][value=ten]'); await admin.waitForSelector('text=Saved. The change is live.');
   });
 
@@ -314,13 +314,61 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     } finally { sx.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
+  await test('tiers: access review, mentor and trainee end to end, a mentor who sees counts only, promotion, and the offboarding checklist', async () => {
+    const sx = createServer({ dbPath: ':memory:', quiet: true, formsFile: EMPTY_FORMS }); await new Promise(r => sx.listen(0, '127.0.0.1', r)); sx.api.settings.set('mentor_tiers', 'on');
+    sx.db.prepare("INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm9','pm9@example.org',?,'pm','live','Project Manager',?)").run(D.hashPassword('project manager pass'), Date.now());
+    sx.db.prepare("UPDATE staff SET email='o1@example.org', pass=? WHERE id='o1'").run(D.hashPassword('mentor pass phrase'));
+    const bx = 'http://127.0.0.1:' + sx.address().port + '/', pa = await newPage(); pa.on('dialog', d => d.accept());
+    const signIn = async (pg, email, pw) => { await pg.goto(bx + '#signin'); await pg.fill('#si-email', email); await pg.fill('#si-pw', pw); await pg.click('button[type=submit]'); await pg.waitForURL(/#me/); await pg.waitForSelector('text=Welcome'); };
+    try {
+      await signIn(pa, 'pm9@example.org', 'project manager pass'); await pa.goto(bx + '#admin'); await pa.waitForSelector('text=Ombuds onboarding');
+      // who can see what, and the quarterly review
+      await pa.click('#adt-access'); await pa.waitForSelector('text=Who can see what');
+      assert.ok(await pa.locator('td:has-text("Mentor")').count() > 0 && await pa.locator('td:has-text("Trainee")').count() > 0, 'all five tiers are described when the tiers are on');
+      for (const i of await pa.locator('input[data-review]').evaluateAll(els => els.map((_, i) => i))) await pa.check(`input[data-review="${i}"]`);
+      await pa.click('[data-act=acSave]'); await pa.waitForSelector('text=Recorded: every item confirmed'); await pa.waitForSelector('text=Earlier reviews');
+      // make a mentor, invite a trainee
+      await pa.click('#adt-panel'); await pa.waitForSelector('th:has-text("Tier")'); await pa.click('[data-act=adMentorFlag][data-id=o1]'); await pa.waitForSelector('text=They are now a mentor');
+      await pa.click('#adt-invite'); await pa.check('input[name=role][value=trainee]'); await pa.fill('#iv-n', 'Tara Test'); await pa.fill('#iv-e', 'tara@example.org'); await pa.click('button[type=submit]'); await pa.waitForSelector('#ivlink');
+      const link = await pa.inputValue('#ivlink'), tok = link.split('#join/')[1];
+      // the trainee's wizard has no availability step
+      const w = await newPage(); await w.goto(link); await w.waitForSelector('text=Welcome, Tara');
+      assert.equal(await w.locator('.stepsbar li').count(), 5); assert.ok(!(await w.locator('.stepsbar').innerText()).includes('When you are free'));
+      const form = { name: 'Tara Test', legal: 'Tara Tester', g: 'f', speaks: 'anyone', reg: 'inS', city: '', temple: '', tz: 'UTC+5:30', lvl: { en: 'fluent' }, skills: ['Active listening'], domains: [], yrs: '<5', oyrs: 'none', expCats: [], seva: 'Educator', shown: { seva: false, temple: false, city: false }, exR: [], exT: [], bio: 'I am new to this work and I am here to learn from people who are not.' };
+      const sub = await fetch(bx + 'api/join/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok, form, avail: { tpl: {}, ovr: {}, limit: 3 }, password: 'a trainee passphrase', acks: [true, true, true] }) }); assert.equal(sub.status, 200);
+      // approval needs a mentor
+      await pa.goto(bx + '#admin'); await pa.reload(); await pa.waitForSelector('text=Tara Test'); await pa.waitForSelector('select[data-tier=mentor]');
+      await pa.click('[data-act=adApprove]'); await pa.waitForTimeout(600); assert.equal(sx.db.prepare("SELECT status FROM staff WHERE email='tara@example.org'").get().status, 'pending', 'not approved without a mentor');
+      await pa.selectOption('select[data-tier=mentor]', 'o1'); await pa.waitForSelector('text=Mentor assigned'); await pa.waitForSelector('[data-act=adApprove]'); await pa.click('[data-act=adApprove]'); await pa.waitForSelector('text=It is live now');
+      // the trainee's workspace: training, no bookings or records
+      const tp = await newPage(); await signIn(tp, 'tara@example.org', 'a trainee passphrase');
+      assert.ok(await tp.locator('#tab-train').count() === 1 && await tp.locator('#tab-rec').count() === 0 && await tp.locator('#tab-conv').count() === 0, 'a trainee has no Conversations or Records');
+      assert.ok(await tp.locator('text=Mahādeva Dāsa').count() > 0, 'the trainee sees who their mentor is');
+      // the mentor sees counts and flags only
+      const tid = sx.db.prepare("SELECT id FROM staff WHERE email='tara@example.org'").get().id, wk = new Date().setUTCHours(0, 0, 0, 0);
+      const ic = sx.db.prepare("INSERT INTO conversations(case_number,seq,ombuds_id,week,took_place,mentor_consulted,wellbeing_flag) VALUES('2026-8001',?,?,?,'yes',?,?)");
+      ic.run(1, tid, wk, null, 'fine'); ic.run(2, tid, wk, null, 'heavy'); ic.run(3, tid, wk, 'not yet', 'fine');
+      const mp = await newPage(); await signIn(mp, 'o1@example.org', 'mentor pass phrase'); await mp.click('#tab-ment'); await mp.waitForSelector('text=Your mentees');
+      const row = mp.locator('tr', { hasText: 'Tara Test' }); await row.waitFor(); const txt = (await row.innerText()).replace(/\s+/g, ' ');
+      assert.ok(/3\s+3\s+1\s+1/.test(txt), 'counts: conversations, this month, reached a third, mentor not yet consulted: ' + txt); assert.ok(/1 heavy/.test(txt));
+      assert.ok(!/2026-8001/.test(await mp.locator('main').innerText()), 'no case number anywhere in the mentor view');
+      // promotion
+      await pa.click('#adt-panel'); await pa.waitForSelector('[data-act=adPromote]'); await pa.click('[data-act=adPromote]'); await pa.waitForSelector('text=Promoted to ombuds');
+      assert.equal(sx.db.prepare('SELECT role FROM staff WHERE id=?').get(tid).role, 'ombuds');
+      // offboarding: a checklist that is enforced
+      await pa.click('[data-act=adOffboard][data-id=o12]'); await pa.waitForSelector('#offcard'); await pa.click('[data-act=adOffDo]'); await pa.waitForSelector('text=confirm every step');
+      await pa.check('input[data-off=notes]'); await pa.check('input[data-off=restated]'); await pa.click('[data-act=adOffDo]'); await pa.waitForSelector('text=has been offboarded');
+      assert.equal(sx.db.prepare("SELECT status FROM staff WHERE id='o12'").get().status, 'closed');
+    } finally { sx.close(); }
+  });
+
   await test('sign out, wrong password message, and the sign-in page offers no Google button until it is configured', async () => {
     const s = await newPage(); await s.goto(base + '#signin'); await s.fill('#si-email', 'pm@example.org'); await s.fill('#si-pw', 'wrong wrong wrong'); await s.click('button[type=submit]');
     await s.waitForSelector('text=do not match'); assert.equal(await s.locator('text=Continue with Google').count(), 0);
   });
 
   await test('no console errors, page errors or CSP violations in the whole session', async () => {
-    const real = problems.filter(p => !/401|404|409/.test(p));   // expected HTTP errors from the negative tests show up as resource errors
+    const real = problems.filter(p => !/status of (400|401|403|404|409)/.test(p));   // expected HTTP errors from the negative tests show up as resource errors
     assert.deepEqual(real, []);
   });
 

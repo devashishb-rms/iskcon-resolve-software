@@ -172,7 +172,7 @@ function liveStaffView(r){
   return staffShell(meLive())}
 async function loadMe(){
   try{const j=await api('/me');LV.me=j.user}catch(e){LV.me=false}
-  if(LV.me&&LV.me.role==='ombuds'){await Promise.all([loadBookings(),loadAvail(),loadProfile()])}
+  if(LV.me&&LV.me.role==='ombuds'){await Promise.all([loadBookings(),loadAvail(),loadProfile()])}else if(LV.me&&LV.me.role==='trainee'){await loadProfile()}
   render()}
 async function loadBookings(){try{LV.bk=await api('/me/bookings')}catch(e){LV.bk=null;LV.msg=e.message}}
 async function loadAvail(){try{const j=await api('/me/availability');LV.av={tpl:deepCopy(j.tpl||{}),ovr:deepCopy(j.ovr||{}),off:j.off,tz:j.tz,limit:j.limit||3,next:j.nextSlots||[]};LV.avDirty=false}catch(e){LV.av=null}}
@@ -190,11 +190,15 @@ ACT.logout=async()=>{try{await api('/logout',{})}catch(e){}LV.me=false;LV.bk=nul
 
 const SIGNIN_ERR={noaccount:'That Google account does not have an account here. Ask the Project Manager to invite you.',google:'Google sign-in did not work. You can use your password instead.',cancelled:'Google sign-in was cancelled.'};
 const meTabs=[['conv','Conversations'],['rec','Records'],['sched','Schedule'],['prof','Profile'],['acct','Account']];
-function meLive(){const u=LV.me;
-  return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name||'').split(' ')[0]||'')}</h1><p class="muted">${u.role==='ombuds'?'Your conversations, and when you are free.':'You are signed in as '+esc(u.role)+'.'}</p></div>
-  ${u.role!=='ombuds'?`<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>`:statusBanner(u)+workBanners(u)}
-  ${u.role==='ombuds'?`<div class="tabs" role="tablist" aria-label="Workspace">${meTabs.map(([k,t])=>`<button role="tab" id="tab-${k}" aria-selected="${LV.mt===k}" class="${LV.mt===k?'on':''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>`:''}
-  <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${u.role!=='ombuds'?acctTab():LV.mt==='conv'?convTab():LV.mt==='rec'?recordsTab():LV.mt==='sched'?scheduleTab():LV.mt==='prof'?profileTab():acctTab()}</div></div>`}
+const tabsFor=u=>u.role==='trainee'?[['train','Training'],['prof','Profile'],['acct','Account']]:(u.tiers&&u.isMentor?[meTabs[0],meTabs[1],['ment','Mentees'],...meTabs.slice(2)]:meTabs);
+function meLive(){const u=LV.me,staff=u.role==='pm'||u.role==='director',tabs=staff?[]:tabsFor(u);
+  if(u.role==='trainee'&&!['train','prof','acct'].includes(LV.mt))LV.mt='train';
+  const intro=u.role==='ombuds'?'Your conversations, and when you are free.':u.role==='trainee'?'Your training, and your mentor.':'You are signed in as '+esc(u.role)+'.';
+  const body=staff?acctTab():u.role==='trainee'?(LV.mt==='prof'?profileTab():LV.mt==='acct'?acctTab():trainTab()):(LV.mt==='conv'?convTab():LV.mt==='rec'?recordsTab():LV.mt==='ment'&&u.isMentor&&u.tiers?mentTab():LV.mt==='sched'?scheduleTab():LV.mt==='prof'?profileTab():acctTab());
+  return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name||'').split(' ')[0]||'')}</h1><p class="muted">${intro}</p></div>
+  ${staff?`<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>`:statusBanner(u)+(u.role==='ombuds'?workBanners(u):'')}
+  ${tabs.length?`<div class="tabs" role="tablist" aria-label="Workspace">${tabs.map(([k,t])=>`<button role="tab" id="tab-${k}" aria-selected="${LV.mt===k}" class="${LV.mt===k?'on':''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>`:''}
+  <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${body}</div></div>`}
 ACT.lvTab=a=>{LV.mt=a.dataset.t;if(a.dataset.t==='rec'){LV3.data=null;LV3.msg='';LV3.form=null;LV3.closing=null}LV.focusId='tab-'+a.dataset.t;render()};
 
 const bkWhen=(c,off)=>`${fmtU(c.slot,off,'en-GB',{weekday:'long',day:'numeric',month:'long'})}, <b>${fmtU(c.slot,off,'en-GB',O_T)}</b>`;
@@ -227,7 +231,7 @@ document.addEventListener('submit',async e=>{
   if(f.dataset.liveForm==='login'){const s=LV.signin;if(s.busy)return;
     if(!fd.email||!fd.password){s.err='Please enter your email and password.';render();return}
     s.busy=true;s.err='';render();
-    try{const j=await api('/login',{email:fd.email,password:fd.password});LV.me=j.user;LV.mt='conv';s.busy=false;if(LV.me.role==='ombuds')await Promise.all([loadBookings(),loadAvail(),loadProfile()]);go('me')}
+    try{const j=await api('/login',{email:fd.email,password:fd.password});LV.me=j.user;LV.mt='conv';s.busy=false;if(LV.me.role==='ombuds')await Promise.all([loadBookings(),loadAvail(),loadProfile()]);else if(LV.me.role==='trainee')await loadProfile();go('me')}
     catch(er){s.busy=false;s.err=er.message;render();LV.focusId='si-email'}}
   if(f.dataset.liveForm==='password'){const p=LV.pw;if(p.busy)return;p.err='';p.ok=false;
     if((fd.next||'').length<10){p.err='Please choose a password of at least 10 characters.';render();return}

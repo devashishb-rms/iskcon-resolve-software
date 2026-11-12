@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS survey(id INTEGER PRIMARY KEY AUTOINCREMENT, week INT
 CREATE TABLE IF NOT EXISTS concerns(id INTEGER PRIMARY KEY AUTOINCREMENT, week INTEGER NOT NULL, cat TEXT NOT NULL, text TEXT);
 CREATE TABLE IF NOT EXISTS sessions(h TEXT PRIMARY KEY, staff_id TEXT NOT NULL, exp INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL);
+/* The quarterly access review (spec 1.9): a dated record of which checks were confirmed, and by whom. */
+CREATE TABLE IF NOT EXISTS access_reviews(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by_id TEXT NOT NULL, items TEXT NOT NULL);
 /* Records (spec 3.1). A "case" is one closed matter and identifies nobody: no name, no contact, no exact time of day. Conversations hold fixed choices only. */
 CREATE TABLE IF NOT EXISTS cases(case_number TEXT PRIMARY KEY, ombuds_id TEXT NOT NULL, date_opened INTEGER, date_closed INTEGER NOT NULL, case_days INTEGER,
   region_operational TEXT, region_reporting TEXT, language TEXT, heard_from TEXT, door TEXT, connection_answer TEXT, trainee_consent TEXT, camera_off INTEGER,
@@ -64,7 +66,7 @@ function open(file) {
 const ADD = {
   staff: [['lvl', "TEXT NOT NULL DEFAULT '{}'"], ['exp_cats', "TEXT NOT NULL DEFAULT '[]'"], ['pending', 'TEXT'], ['sent_back', 'TEXT'],
     ['invited_name', 'TEXT'], ['invite_hash', 'TEXT'], ['invite_exp', 'INTEGER'], ['draft', 'TEXT'], ['google_sub', 'TEXT'], ['submitted', 'INTEGER'],
-    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER']],
+    ['acks_at', 'INTEGER'], ['excl_declared', 'INTEGER'], ['mentor_id', 'TEXT'], ['is_mentor', 'INTEGER NOT NULL DEFAULT 0']],
   survey: [['kind', "TEXT NOT NULL DEFAULT 'ten'"]],
   contacts: [['recorded', 'INTEGER NOT NULL DEFAULT 0']]   // 1 once the ombuds has filed the end-of-conversation report
 };
@@ -160,7 +162,7 @@ function toOmbuds(r) {
     langs: P(r.langs, []), limit: r.limit_m, bio: r.bio, col: r.col, skills: P(r.skills, []), domains: P(r.domains, []), yrs: r.yrs, oyrs: r.oyrs,
     seva: r.seva, temple: r.temple, city: r.city, show: P(r.shown, {}), exR: P(r.exr, []), exT: P(r.ext, []), speaks: r.speaks,
     tpl: P(r.tpl, {}), ovr: P(r.ovr, {}), skip: P(r.skip, {}),
-    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal, acksAt: r.acks_at, exclDeclared: r.excl_declared };
+    lvl: P(r.lvl, {}), expCats: P(r.exp_cats, []), pending: P(r.pending, null), sentBack: r.sent_back, invitedName: r.invited_name, submitted: r.submitted, legalName: r.legal, acksAt: r.acks_at, exclDeclared: r.excl_declared, mentorId: r.mentor_id, isMentor: !!r.is_mentor };
 }
 /* What a visitor may see. Never the legal name, email or role. */
 function publicOmbuds(o) {

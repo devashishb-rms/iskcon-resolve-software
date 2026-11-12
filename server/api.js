@@ -137,7 +137,8 @@ function createApi(db, opts = {}) {
     const u = staffById(s.staff_id); return u && u.status !== 'closed' ? u : null;
   }
   function requireUser(req) { const u = sessionUser(req); if (!u) throw new HttpError(401, 'Please sign in.', 'auth'); return u; }
-  const privateProfile = u => ({ id: u.id, email: u.email, role: u.role, name: u.name || u.invitedName, tz: u.tz, off: u.off, status: u.status, limit: u.limit, langs: u.langs, g: u.g, reg: u.reg, sentBack: u.sentBack, hasPending: !!u.pending,
+  const tiersOn = () => settings.get('mentor_tiers') === 'on';   // the optional Trainee and Mentor tiers
+  const privateProfile = u => ({ tiers: tiersOn(), isMentor: !!u.isMentor, mentorName: u.mentorId ? ((staffById(u.mentorId) || {}).name || null) : null, id: u.id, email: u.email, role: u.role, name: u.name || u.invitedName, tz: u.tz, off: u.off, status: u.status, limit: u.limit, langs: u.langs, g: u.g, reg: u.reg, sentBack: u.sentBack, hasPending: !!u.pending,
     acksNeeded: u.role === 'ombuds' && !u.acksAt, exclDeclared: u.exclDeclared || null, exclDue: u.role === 'ombuds' && (!u.exclDeclared || Date.now() - u.exclDeclared > 335 * A.DAY) });
 
   /* ---------- the routes ---------- */
@@ -290,7 +291,7 @@ function createApi(db, opts = {}) {
   route('GET', '/api/me', req => ({ user: privateProfile(requireUser(req)) }));
 
   route('GET', '/api/me/bookings', req => {
-    const u = requireUser(req), now = Date.now();
+    const u = requireUser(req), now = Date.now(); if (u.role !== 'ombuds') throw new HttpError(403, 'This is for ombuds.', 'forbidden');   // a trainee never sees bookings
     const rows = q("SELECT c.*, a.region AS a_region, a.lang AS a_lang FROM contacts c JOIN anon_users a ON a.n=c.user_n WHERE c.ombuds_id=? AND c.state IN ('booked','held','done') ORDER BY c.slot DESC LIMIT 300").all(u.id);
     const mine = rows.map(c => ({ id: 'contact-' + c.m, userId: 'anonymous-user-' + c.user_n, slot: c.slot, state: stateOf(c), lang: c.a_lang, region: c.a_region,
       camOff: !!c.cam_off, trainee: c.trainee, joining: c.joining, connection: c.connection, meetUrl: c.meet_url }));
@@ -299,7 +300,7 @@ function createApi(db, opts = {}) {
   });
 
   route('GET', '/api/me/availability', req => {
-    const u = requireUser(req);
+    const u = requireUser(req); if (u.role !== 'ombuds') throw new HttpError(403, 'This is for ombuds.', 'forbidden');
     return { tpl: u.tpl, ovr: u.ovr, off: u.off, tz: u.tz, status: u.status, limit: u.limit, nextSlots: slotsOf(u).slice(0, 6) };
   });
   route('PUT', '/api/me/availability', (req, b) => {
@@ -358,8 +359,9 @@ function createApi(db, opts = {}) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('That does not look like an email address.');
     if (q('SELECT 1 FROM staff WHERE email=?').get(email)) throw new HttpError(409, 'Someone with that email address already has an account or an invitation.', 'exists');
     const id = 'u' + crypto.randomBytes(4).toString('hex'), tk = newToken();
+    const role = tiersOn() && b.role === 'trainee' ? 'trainee' : 'ombuds';
     q(`INSERT INTO staff(id,email,role,status,invited_name,name,created,invite_hash,invite_exp,langs,g,reg,utc_off,tz,limit_m) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(id, email, 'ombuds', 'invited', name, name, Date.now(), D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, '[]', '', '', 0, 'UTC+0', 3);
+      .run(id, email, role, 'invited', name, name, Date.now(), D.sha(tk), Date.now() + INVITE_DAYS * A.DAY, '[]', '', '', 0, 'UTC+0', 3);
     return { id, token: tk, days: INVITE_DAYS, emailed: b.send ? await emailInvite(req, ctx, email, name, tk) : false, mail: !!mailer };
   });
   route('POST', '/api/admin/reinvite', async (req, b, ctx) => {
@@ -373,7 +375,9 @@ function createApi(db, opts = {}) {
     const o = D.toOmbuds(r), cur = PR.formOf(o, ref), complete = !PR.cleanDetails(cur, ref).problems;
     const proposed = o.pending || null, ph = q('SELECT (data IS NOT NULL) h, (new_data IS NOT NULL) n FROM photos WHERE staff_id=?').get(r.id) || {};
     const changed = proposed ? PR.diff(cur, proposed) : []; if (ph.n && o.status === 'live') changed.push('photo');
-    return { id: o.id, email: o.email, role: o.role, status: o.status, sample: o.sample, sentBack: o.sentBack, name: o.name, legal: o.legalName, hasLogin: !!r.pass || !!r.google_sub,
+    const mentor = o.mentorId ? staffById(o.mentorId) : null, upcoming = q("SELECT COUNT(*) n FROM contacts WHERE ombuds_id=? AND state='booked' AND slot>?").get(o.id, Date.now()).n;
+    return { isMentor: !!o.isMentor, mentorId: o.mentorId || null, mentorName: mentor ? mentor.name : null, upcoming, menteeCount: q("SELECT COUNT(*) n FROM staff WHERE mentor_id=? AND status<>'closed'").get(o.id).n,
+      id: o.id, email: o.email, role: o.role, status: o.status, sample: o.sample, sentBack: o.sentBack, name: o.name, legal: o.legalName, hasLogin: !!r.pass || !!r.google_sub,
       langs: o.langs, reg: o.reg, tz: o.tz, seva: o.seva, temple: o.temple, city: o.city, limit: o.limit, complete, invitedName: o.invitedName, submitted: o.submitted,
       acksAt: o.acksAt, exclDeclared: o.exclDeclared, hasPhoto: !!ph.h, photoPending: !!ph.n,
       invitePending: !!r.invite_hash, inviteExpired: !!r.invite_hash && r.invite_exp < Date.now(),
@@ -381,13 +385,16 @@ function createApi(db, opts = {}) {
       review: o.status === 'pending' ? { current: null, proposed: cur, changed: [...Object.keys(cur), ...(ph.h ? ['photo'] : [])] } : (proposed || (ph.n && o.status === 'live')) ? { current: cur, proposed: proposed || cur, changed } : null };
   }
   route('GET', '/api/admin/ombuds', req => { requireAdmin(req);
-    const rows = q("SELECT * FROM staff WHERE role='ombuds' ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'invited' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, name").all();
+    const rows = q("SELECT * FROM staff WHERE role IN ('ombuds','trainee') ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'invited' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, name").all();
     return { ombuds: rows.map(adminRow), reasons: SEND_BACK_REASONS, google: G.configured(), mail: !!mailer }; });
 
   const photoNew = id => q('SELECT 1 x FROM photos WHERE staff_id=? AND new_data IS NOT NULL').get(id);
   route('POST', '/api/admin/approve', (req, b) => { requireAdmin(req); const r = rowById(b.id); if (!r) throw bad('Not found.');
     const o = D.toOmbuds(r);
-    if (r.status === 'pending') { q("UPDATE staff SET status='live', sent_back=NULL, pending=NULL, draft=NULL WHERE id=?").run(r.id); }
+    if (r.status === 'pending') {
+      if (tiersOn() && !r.mentor_id && q("SELECT COUNT(*) n FROM staff WHERE is_mentor=1 AND role='ombuds' AND status='live'").get().n > 0) throw bad('Please assign a mentor first (spec 1.8: everyone is onboarded with a named mentor).');
+      q("UPDATE staff SET status='live', sent_back=NULL, pending=NULL, draft=NULL WHERE id=?").run(r.id);
+    }
     else if (r.status === 'live' && (o.pending || photoNew(r.id))) {
       if (o.pending) {
         const c = PR.applyColumns(o.pending, ref), keys = Object.keys(c);
@@ -434,7 +441,7 @@ function createApi(db, opts = {}) {
   route('POST', '/api/join/get', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
     const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used. Ask the Project Manager for a new one.', 'invite');
     const o = D.toOmbuds(r), d = r.draft ? P2(r.draft) : null;
-    return { name: o.invitedName, email: o.email, sentBack: o.sentBack, google: G.configured(), hasPhoto: !!q('SELECT 1 x FROM photos WHERE staff_id=? AND data IS NOT NULL').get(r.id), acks: !!(d && d.acks),
+    return { role: r.role, name: o.invitedName, email: o.email, sentBack: o.sentBack, google: G.configured(), hasPhoto: !!q('SELECT 1 x FROM photos WHERE staff_id=? AND data IS NOT NULL').get(r.id), acks: !!(d && d.acks),
       form: d && d.form ? d.form : (o.name && o.legalName ? PR.formOf(o, ref) : blankForm(o.invitedName)), avail: d && d.avail ? d.avail : (hasHours(o.tpl) ? availOf(o) : { tpl: {}, ovr: {}, limit: 3 }) }; });
   const P2 = s => { try { return JSON.parse(s); } catch (e) { return null; } };
   route('POST', '/api/join/save', (req, b, ctx) => { limit('join:' + ctx.ip, 40, 60e3);
@@ -451,7 +458,7 @@ function createApi(db, opts = {}) {
   route('POST', '/api/join/submit', (req, b, ctx) => { limit('join:' + ctx.ip, 20, 60e3);
     const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
     const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
-    const avail = cleanAvail(b.avail || {}); if (!hasHours(avail.tpl)) { const e = new HttpError(422, 'Please open at least one window of time in your usual week.', 'incomplete'); e.problems = { avail: 'Please open at least one window of time in your usual week.' }; throw e; }
+    const avail = cleanAvail(b.avail || {}); if (r.role !== 'trainee' && !hasHours(avail.tpl)) { const e = new HttpError(422, 'Please open at least one window of time in your usual week.', 'incomplete'); e.problems = { avail: 'Please open at least one window of time in your usual week.' }; throw e; }
     const pw = String(b.password || ''); if (pw.length < 10) { const e = new HttpError(422, 'Please choose a password of at least 10 characters.', 'incomplete'); e.problems = { password: 'Please choose a password of at least 10 characters.' }; throw e; }
     if (!(Array.isArray(b.acks) && b.acks.length === 3 && b.acks.every(x => x === true))) { const e = new HttpError(422, 'Please read and tick all three acknowledgements.', 'incomplete'); e.problems = { acks: 'Please read and tick all three acknowledgements.' }; throw e; }
     finalizeJoin(r, c.value, avail, D.hashPassword(pw), null, ctx); return { ok: true }; });
@@ -469,7 +476,7 @@ function createApi(db, opts = {}) {
   route('POST', '/api/join/photo', (req, b, ctx) => { limit('join:' + ctx.ip, 20, 60e3);
     const r = inviteRow(b.token); if (!r) throw new HttpError(404, 'This invitation link has expired or has already been used.', 'invite');
     putPhoto(r.id, cleanPhoto(b), false); return { ok: true }; });
-  route('POST', '/api/me/photo', (req, b) => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This page is for ombuds.');
+  route('POST', '/api/me/photo', (req, b) => { const u = requireUser(req); if (!['ombuds', 'trainee'].includes(u.role)) throw bad('This page is for ombuds.');
     const live = u.status === 'live'; putPhoto(u.id, cleanPhoto(b), live); return { ok: true, pending: live }; });
   route('POST', '/api/me/photo/remove', req => { const u = requireUser(req);
     if (u.status === 'live') q('UPDATE photos SET new_mime=NULL, new_data=NULL, new_updated=NULL WHERE staff_id=?').run(u.id); else q('DELETE FROM photos WHERE staff_id=?').run(u.id);
@@ -521,7 +528,7 @@ function createApi(db, opts = {}) {
     const ph = q('SELECT updated, new_updated, (data IS NOT NULL) h, (new_data IS NOT NULL) n FROM photos WHERE staff_id=?').get(u.id) || {};
     return { photo: { cur: !!ph.h, pending: !!ph.n, v: ph.new_updated || ph.updated || 0 }, form: draft || cur, live: cur, status: u.status, pending: !!u.pending, changed: u.pending ? PR.diff(cur, u.pending) : [], sentBack: u.sentBack, limit: u.limit }; });
   route('PUT', '/api/me/profile', (req, b) => { const u = requireUser(req);
-    if (u.role !== 'ombuds') throw bad('This page is for ombuds.');
+    if (!['ombuds', 'trainee'].includes(u.role)) throw bad('This page is for ombuds.');
     const c = PR.cleanDetails(b.form, ref); if (c.problems) { const e = new HttpError(422, 'Some answers still need attention.', 'incomplete'); e.problems = c.problems; throw e; }
     const lim = PR.LIMITS.includes(+b.limit) ? +b.limit : u.limit; q('UPDATE staff SET limit_m=? WHERE id=?').run(lim, u.id);   // the monthly limit applies at once
     const cur = PR.formOf(u, ref);
@@ -540,7 +547,7 @@ function createApi(db, opts = {}) {
      Fixed choices only: there is no free-text field anywhere in here. An ombuds can only reach their own contacts. */
   const CONV = ref.CONV, endedList = () => { const f = loadForms().ended; return f.length ? f : (ref.ENDED_AS || []).map(x => Array.isArray(x) ? x : [x, x]); }, convOK = (k, v) => CONV[k].some(x => x[0] === v);
   const ISSUE_CODES = new Set(ref.ISSUES.map(i => i.code)), SERVICE_SET = new Set(ref.SERVICES), IMPACT_SET = new Set(ref.IMPACTS), VCAT_SET = new Set(ref.VISITOR_CATS);
-  const requireOmbuds = req => { const u = requireUser(req); if (u.role !== 'ombuds') throw bad('This is for ombuds.'); return u; };
+  const requireOmbuds = req => { const u = requireUser(req); if (u.role !== 'ombuds') throw new HttpError(403, 'This is for ombuds.', 'forbidden'); return u; };
   const myContact = (u, id) => { const m = /^contact-(\d+)$/.exec(String(id || '')); return m ? q('SELECT * FROM contacts WHERE m=? AND ombuds_id=?').get(+m[1], u.id) : null; };
   const caseClosed = n => !!q('SELECT 1 x FROM cases WHERE case_number=?').get(n);
   const convCount = n => q('SELECT COUNT(*) n FROM conversations WHERE case_number=?').get(n).n;
@@ -621,6 +628,64 @@ function createApi(db, opts = {}) {
     q('UPDATE contacts SET case_no=NULL WHERE case_no=? AND ombuds_id=?').run(caseNo, u.id);
     return { ok: true, caseNumber: caseNo, risk };
   });
+
+
+  /* ====================== the optional tiers: Trainee and Mentor (spec 1.2, 1.8) ======================
+     Off unless Admin > Options says on. A trainee has an account but no bookings and is never shown to visitors. A mentor is an ombuds
+     who sees only COUNTS and FLAGS for their mentees (conversations, a matter reaching a third conversation, wellbeing), never case content,
+     never who a matter concerns, never a case number. */
+  const needTiers = () => { if (!tiersOn()) throw new HttpError(404, 'That feature is not switched on.', 'off'); };
+  route('POST', '/api/admin/mentor', (req, b) => { requireAdmin(req); needTiers();
+    const r = rowById(b.id); if (!r || !['ombuds', 'trainee'].includes(r.role) || r.status === 'closed') throw bad('Not found.');
+    if (b.mentorId == null || b.mentorId === '') { q('UPDATE staff SET mentor_id=NULL WHERE id=?').run(r.id); return { ok: true }; }
+    const m = rowById(b.mentorId); if (!m || m.role !== 'ombuds' || !m.is_mentor || m.status === 'closed') throw bad('Please choose a mentor from the list.');
+    if (m.id === r.id) throw bad('Nobody can be their own mentor.');
+    q('UPDATE staff SET mentor_id=? WHERE id=?').run(m.id, r.id); return { ok: true }; });
+  route('POST', '/api/admin/mentor-flag', (req, b) => { requireAdmin(req); needTiers();
+    const r = rowById(b.id); if (!r || r.role !== 'ombuds' || r.status === 'closed') throw bad('Only an ombuds can be a mentor.');
+    const on = b.isMentor === true;
+    if (!on && q("SELECT COUNT(*) n FROM staff WHERE mentor_id=? AND status<>'closed'").get(r.id).n > 0) throw bad('Please give their mentees another mentor first.');
+    q('UPDATE staff SET is_mentor=? WHERE id=?').run(on ? 1 : 0, r.id); return { ok: true }; });
+  route('POST', '/api/admin/promote', (req, b) => { requireAdmin(req); needTiers();
+    const r = rowById(b.id); if (!r || r.role !== 'trainee' || r.status !== 'live') throw bad('Only an active trainee can be promoted.');
+    q("UPDATE staff SET role='ombuds' WHERE id=?").run(r.id); return { ok: true }; });
+  route('GET', '/api/me/mentees', req => { const u = requireUser(req); needTiers();
+    if (u.role !== 'ombuds' || !u.isMentor) throw new HttpError(403, 'This is for mentors.', 'forbidden');
+    const now = Date.now(), d = new Date(now), monthWeek = (() => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.getTime(); })();
+    const mentees = q("SELECT * FROM staff WHERE mentor_id=? AND status<>'closed' ORDER BY name").all(u.id).map(D.toOmbuds).map(m => {
+      const conv = q('SELECT seq,took_place,mentor_consulted,wellbeing_flag,week FROM conversations WHERE ombuds_id=?').all(m.id), recent = conv.filter(x => x.week >= now - 90 * A.DAY);
+      return { id: m.id, name: m.name, role: m.role, status: m.status, conversations: conv.length, thisMonth: conv.filter(x => x.week >= monthWeek).length,
+        reachedThree: conv.filter(x => x.seq === 3).length,                                                         // a count: which matter is never shown
+        mentorNotYet: conv.filter(x => x.seq >= 3 && x.took_place === 'yes' && x.mentor_consulted !== 'yes').length,
+        wellbeing: { heavy: recent.filter(x => x.wellbeing_flag === 'heavy').length, limit: recent.filter(x => x.wellbeing_flag === 'at my limit').length },
+        lastRecorded: conv.length ? Math.max(...conv.map(x => x.week)) : null };
+    });
+    return { mentees }; });
+
+  /* Offboarding (spec 1.10): withdraw the profile first, honour or hand over bookings personally, notes destroyed, account closed, obligations restated. */
+  route('POST', '/api/admin/offboard', (req, b) => { requireAdmin(req);
+    const r = rowById(b.id); if (!r || !['ombuds', 'trainee'].includes(r.role) || r.status === 'closed') throw bad('Not found.');
+    const upcoming = q("SELECT COUNT(*) n FROM contacts WHERE ombuds_id=? AND state='booked' AND slot>?").get(r.id, Date.now()).n;
+    if (upcoming > 0 && b.bookingsHandled !== true) { const e = new HttpError(409, `They still have ${upcoming} upcoming conversation${upcoming === 1 ? '' : 's'}. Honour them, or hand them over personally (never by an automated cancellation), then confirm.`, 'bookings'); e.problems = { upcoming }; throw e; }
+    if (b.notesDestroyed !== true || b.restated !== true) throw bad('Please confirm every step of the checklist.');
+    if (q("SELECT COUNT(*) n FROM staff WHERE mentor_id=? AND status<>'closed'").get(r.id).n > 0) throw bad('Please give their mentees another mentor first.');
+    q("UPDATE staff SET status='closed', is_mentor=0 WHERE id=?").run(r.id);   // closed first: the profile leaves every visitor list before access ends
+    q('DELETE FROM sessions WHERE staff_id=?').run(r.id);
+    return { ok: true }; });
+
+  /* Who can see what (a fixed table, kept in one place) and the quarterly access review (spec 1.2, 1.9). */
+  const ACCESS_ITEMS = ['Every group membership matches someone’s current role', 'Recording is still switched off, checked on an account that is not the administrator’s', 'No AI meeting assistant has appeared on any account',
+    'Slot length, gap, minimum notice and horizon are the same for everyone', 'Contact details older than 30 days are confirmed deleted', 'The scheduling inbox holds no emails older than a completed booking', 'Everyone who has left is fully offboarded'];
+  route('GET', '/api/admin/access', req => { requireAdmin(req); const now = Date.now();
+    const people = q("SELECT id,name,email,role,status,is_mentor,mentor_id,sample FROM staff WHERE role IN ('ombuds','trainee','pm','director') ORDER BY CASE role WHEN 'director' THEN 0 WHEN 'pm' THEN 1 WHEN 'ombuds' THEN 2 ELSE 3 END, name").all()
+      .map(p => ({ id: p.id, name: p.name, email: p.email, role: p.role, status: p.status, isMentor: !!p.is_mentor, sample: !!p.sample, mentorName: p.mentor_id ? ((staffById(p.mentor_id) || {}).name || null) : null }));
+    const evidence = { staleTimes: q("SELECT COUNT(*) n FROM contacts WHERE slot IS NOT NULL AND last < ? AND state IN ('booked','held','done','cancelled')").get(now - 31 * A.DAY).n,
+      staleAddresses: q('SELECT COUNT(*) n FROM contact_details d JOIN contacts c ON c.m=d.contact_m WHERE c.last < ?').get(now - 31 * A.DAY).n, closedAccounts: people.filter(p => p.status === 'closed').length };
+    const reviews = q('SELECT r.id, r.at, r.items, s.name FROM access_reviews r LEFT JOIN staff s ON s.id=r.by_id ORDER BY r.id DESC LIMIT 8').all().map(r => ({ id: r.id, at: r.at, by: r.name, done: JSON.parse(r.items).filter(Boolean).length, of: ACCESS_ITEMS.length }));
+    return { items: ACCESS_ITEMS, people, evidence, reviews, tiers: tiersOn() }; });
+  route('POST', '/api/admin/access-review', (req, b) => { const u = requireAdmin(req);
+    const items = Array.isArray(b.items) ? b.items.map(x => x === true) : []; if (items.length !== ACCESS_ITEMS.length) throw bad('Please answer every item.');
+    q('INSERT INTO access_reviews(at,by_id,items) VALUES(?,?,?)').run(Date.now(), u.id, JSON.stringify(items)); return { ok: true, complete: items.every(Boolean) }; });
 
   /* ---------- dispatcher ---------- */
   async function handle(req, res, ctx) {

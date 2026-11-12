@@ -356,7 +356,7 @@ test('options: defaults, admin-only, unbuilt choices refused, changes persist an
   assert.deepEqual(list.map(s => s.key), ['survey_variant', 'mentor_tiers']);
   assert.equal(list[0].values.find(v => v.value === 'spec').available, false);
   assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'survey_variant', value: 'spec' })).status, 400, 'not built yet');
-  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'mentor_tiers', value: 'on' })).status, 400);
+  assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'mentor_tiers', value: 'maybe' })).status, 400);
   assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'nope', value: 'x' })).status, 400);
   assert.equal((await as('admin', 'POST', '/api/admin/settings', { key: 'survey_variant', value: 'ten' })).status, 200);
   // an ombuds (non-admin) cannot change them
@@ -606,4 +606,79 @@ test('forms file: validated strictly; the spec surveys become selectable only wh
     const ck = lg.headers.get('set-cookie').split(';')[0];
     const rec = await (await fetch(bx + '/api/me/records', { headers: { Cookie: ck } })).json(); assert.equal(rec.endedAs.length, 5); assert.equal(rec.endedAs[0][0], 'a');
   } finally { sx.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+/* ---------------- the optional tiers: Trainee and Mentor ---------------- */
+test('tiers: off by default and invisible; when on, trainees, mentors, promotion, a mentor who sees only counts, offboarding and the access review', async () => {
+  const ADM = (m, p, b) => as('admin', m, p, b);
+  // ---- off: nothing exists
+  assert.equal((await ADM('POST', '/api/admin/mentor', { id: 'o1', mentorId: 'o2' })).status, 404);
+  assert.equal((await ADM('GET', '/api/admin/access')).status, 200, 'the access review is available regardless');
+  let inv = await ADM('POST', '/api/admin/invite', { name: 'Tara Test', email: 'tara@example.org', role: 'trainee' });
+  assert.equal(db.prepare('SELECT role FROM staff WHERE email=?').get('tara@example.org').role, 'ombuds', 'with tiers off, a requested trainee role is ignored');
+  db.prepare("DELETE FROM staff WHERE email='tara@example.org'").run();
+  // ---- switch on
+  assert.equal((await ADM('POST', '/api/admin/settings', { key: 'mentor_tiers', value: 'on' })).status, 200);
+  assert.equal((await call('GET', '/api/auth/config')).body.mentorTiers, true);
+  try {
+    // mentors: only an ombuds can be one
+    assert.equal((await ADM('POST', '/api/admin/mentor-flag', { id: 'o1', isMentor: true })).status, 200);
+    assert.equal((await ADM('POST', '/api/admin/mentor-flag', { id: 'pm1', isMentor: true })).status, 400, 'the Project Manager cannot be a mentor');
+    // a trainee is invited, fills the form WITHOUT availability, and is approved only with a mentor
+    inv = (await ADM('POST', '/api/admin/invite', { name: 'Tara Test', email: 'tara@example.org', role: 'trainee' })).body;
+    const tid = db.prepare('SELECT id,role FROM staff WHERE email=?').get('tara@example.org'); assert.equal(tid.role, 'trainee');
+    const sub = await call('POST', '/api/join/submit', { token: inv.token, form: goodForm({ name: 'Tara Test', legal: 'Tara Tester' }), avail: { tpl: {}, ovr: {}, limit: 3 }, password: 'a trainee passphrase', acks: [true, true, true] });
+    assert.equal(sub.status, 200, 'a trainee needs no availability');
+    assert.equal((await ADM('POST', '/api/admin/approve', { id: tid.id })).status, 400, 'a mentor must be assigned first');
+    assert.equal((await ADM('POST', '/api/admin/mentor', { id: tid.id, mentorId: tid.id })).status, 400);
+    assert.equal((await ADM('POST', '/api/admin/mentor', { id: tid.id, mentorId: 'o2' })).status, 400, 'o2 is not a mentor');
+    assert.equal((await ADM('POST', '/api/admin/mentor', { id: tid.id, mentorId: 'o1' })).status, 200);
+    assert.equal((await ADM('POST', '/api/admin/approve', { id: tid.id })).status, 200);
+    const row = (await ADM('GET', '/api/admin/ombuds')).body.ombuds.find(x => x.id === tid.id); assert.equal(row.role, 'trainee'); assert.equal(row.mentorId, 'o1'); assert.equal(row.mentorName, 'Mahādeva Dāsa');
+    assert.ok(!(await panel()).some(x => x.id === tid.id), 'a trainee is never shown to visitors');
+    // the trainee signs in: no bookings, no availability, but their own profile
+    const tl = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'tara@example.org', password: 'a trainee passphrase' }) });
+    const tck = tl.headers.get('set-cookie').split(';')[0], T = p => fetch(base + p, { headers: { Cookie: tck } });
+    assert.equal(tl.status, 200); assert.equal((await (await T('/api/me')).json()).user.mentorName, 'Mahādeva Dāsa');
+    assert.equal((await T('/api/me/bookings')).status, 403); assert.equal((await T('/api/me/availability')).status, 403); assert.equal((await T('/api/me/records')).status, 403);
+    assert.equal((await T('/api/me/mentees')).status, 403);
+    assert.equal((await T('/api/me/profile')).status, 200);
+    // the mentor sees counts and flags only
+    const wk = new Date(); wk.setUTCHours(0, 0, 0, 0); const week = wk.getTime();
+    const ic = db.prepare("INSERT INTO conversations(case_number,seq,ombuds_id,week,took_place,mentor_consulted,wellbeing_flag) VALUES(?,?,?,?,?,?,?)");
+    ic.run('2026-9001', 1, tid.id, week, 'yes', null, 'fine'); ic.run('2026-9001', 2, tid.id, week, 'yes', null, 'heavy'); ic.run('2026-9001', 3, tid.id, week, 'yes', 'not yet', 'at my limit');
+    assert.equal((await call('POST', '/api/login', { email: 'o1@example.org', password: 'a much longer password' })).status, 200);
+    const mm = await call('GET', '/api/me/mentees', null, true); assert.equal(mm.status, 200);
+    const me = mm.body.mentees.find(x => x.id === tid.id); assert.equal(me.conversations, 3); assert.equal(me.reachedThree, 1); assert.equal(me.mentorNotYet, 1); assert.deepEqual(me.wellbeing, { heavy: 1, limit: 1 });
+    assert.ok(!/2026-9001|case|contact|anonymous/.test(JSON.stringify(mm.body)), 'no case number, contact or visitor in the mentor view');
+    await call('POST', '/api/logout', {}, true);
+    assert.equal((await call('POST', '/api/login', { email: 'o3@example.org', password: 'x' })).status, 401);
+    // someone who is not a mentor is refused
+    db.prepare("UPDATE staff SET email='o2m@example.org', pass=? WHERE id='o2'").run(D.hashPassword('o2 long passphrase'));
+    await call('POST', '/api/login', { email: 'o2m@example.org', password: 'o2 long passphrase' }); assert.equal((await call('GET', '/api/me/mentees', null, true)).status, 403); await call('POST', '/api/logout', {}, true);
+    // promotion
+    assert.equal((await ADM('POST', '/api/admin/promote', { id: 'o1' })).status, 400, 'only a trainee can be promoted');
+    assert.equal((await ADM('POST', '/api/admin/promote', { id: tid.id })).status, 200); assert.equal(db.prepare('SELECT role FROM staff WHERE id=?').get(tid.id).role, 'ombuds');
+    // a mentor with mentees cannot stop being one, nor be offboarded, until the mentees have another mentor
+    assert.equal((await ADM('POST', '/api/admin/mentor-flag', { id: 'o1', isMentor: false })).status, 400);
+    assert.equal((await ADM('POST', '/api/admin/offboard', { id: 'o1', bookingsHandled: true, notesDestroyed: true, restated: true })).status, 400);
+    // ---- offboarding: the checklist is enforced
+    const o = (await panel()).find(x => x.id === 'o4'), bk = await bookX('10.5.5.5', 'o4', o.slots[0], { region: 'eu' }); assert.equal(bk.status, 200);
+    const off = await ADM('POST', '/api/admin/offboard', { id: 'o4', notesDestroyed: true, restated: true }); assert.equal(off.status, 409); assert.equal(off.body.problems.upcoming, 1, 'upcoming conversations are counted, not cancelled automatically');
+    assert.equal((await ADM('POST', '/api/admin/offboard', { id: 'o4', bookingsHandled: true, notesDestroyed: true })).status, 400, 'every step must be confirmed');
+    assert.equal((await ADM('POST', '/api/admin/offboard', { id: 'o4', bookingsHandled: true, notesDestroyed: true, restated: true })).status, 200);
+    assert.equal(db.prepare('SELECT status FROM staff WHERE id=?').get('o4').status, 'closed'); assert.ok(!(await panel()).some(x => x.id === 'o4'), 'withdrawn from every visitor list');
+    assert.equal(db.prepare("SELECT state FROM contacts WHERE m=?").get(+bk.body.ticket.id.split('-')[1]).state, 'booked', 'the booking itself was not cancelled by the system');
+    // ---- who can see what, and the quarterly access review
+    const acc = (await ADM('GET', '/api/admin/access')).body; assert.equal(acc.items.length, 7); assert.ok(acc.people.some(p => p.role === 'trainee' || p.role === 'ombuds') && acc.evidence.closedAccounts >= 1); assert.equal(typeof acc.evidence.staleTimes, 'number');
+    assert.equal((await ADM('POST', '/api/admin/access-review', { items: [true, true] })).status, 400);
+    const rv = await ADM('POST', '/api/admin/access-review', { items: [true, true, true, true, true, true, false] }); assert.equal(rv.body.complete, false);
+    assert.equal((await ADM('GET', '/api/admin/access')).body.reviews[0].done, 6);
+    assert.equal((await call('GET', '/api/admin/access')).status, 401);
+  } finally {
+    await ADM('POST', '/api/admin/settings', { key: 'mentor_tiers', value: 'off' });   // leave the shared test server as it was
+  }
+  assert.equal((await call('GET', '/api/auth/config')).body.mentorTiers, false);
+  assert.equal((await as('admin', 'POST', '/api/admin/mentor', { id: 'o1', mentorId: 'o2' })).status, 404, 'off again: hidden again, data kept');
 });

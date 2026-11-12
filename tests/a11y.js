@@ -53,6 +53,13 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
     await p.click('#adt-reports'); await p.waitForSelector('text=Each person against their own limit'); await scan(tag('admin: reports, capacity'), p);
     await p.click('[data-act=rpTab][data-w=funnel]'); await p.waitForSelector('text=Arrival to booking'); await scan(tag('admin: reports, funnel'), p);
     await p.click('[data-act=rpTab][data-w=annual]'); await p.waitForSelector('text=Nothing to publish for'); await scan(tag('admin: reports, annual'), p);
+    // the optional tiers: access review, tier columns, the role choice on the invite form, and the offboarding checklist
+    server.api.settings.set('mentor_tiers', 'on'); await p.goto(base + '#admin'); await p.reload(); await p.waitForSelector('text=Ombuds onboarding');
+    await p.click('#adt-access'); await p.waitForSelector('text=Who can see what'); await scan(tag('admin: access'), p);
+    await p.click('#adt-panel'); await p.waitForSelector('th:has-text("Tier")'); await scan(tag('admin: panel with tiers'), p);
+    await p.click('[data-act=adOffboard] >> nth=0'); await p.waitForSelector('#offcard'); await scan(tag('admin: offboarding checklist'), p);
+    await p.click('#adt-invite'); await p.waitForSelector('input[name=role]'); await scan(tag('admin: invite with role choice'), p);
+    server.api.settings.set('mentor_tiers', 'off');
     // an ombuds' workspace: tabs, the open report form and the closing form
     server.db.prepare("UPDATE staff SET email=?, pass=? WHERE id='o1'").run('o1' + scheme + '@example.org', D.hashPassword('ombuds password one'));
     const og = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.id === 'o1');

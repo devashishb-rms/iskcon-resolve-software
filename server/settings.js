@@ -18,7 +18,7 @@ const DEFS = {
     def: 'off',
     values: {
       off: { label: 'Off: ombuds, Project Manager and Director only', help: 'The service behaves exactly as it does today.', available: true },
-      on: { label: 'On: add the Trainee and Mentor tiers', help: 'Switch on once the sponsor has decided.', available: false }
+      on: { label: 'On: add the Trainee and Mentor tiers', help: 'Trainees (no bookings, never shown to visitors) and mentors (an ombuds who sees only counts and flags for their mentees, never case content). Adds mentor assignment at onboarding. Switching it off again hides all of this and keeps the data.', available: true }
     }
   }
 };
