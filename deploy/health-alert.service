@@ -1,0 +1,8 @@
+[Unit]
+Description=ISKCON Resolve health watchdog (emails when the site is down)
+[Service]
+Type=oneshot
+User=resolve
+EnvironmentFile=-/etc/iskcon-resolve.env
+ExecStart=/opt/node22/bin/node /opt/iskcon-resolve/scripts/health-alert.js
+ReadWritePaths=/var/lib/iskcon-resolve

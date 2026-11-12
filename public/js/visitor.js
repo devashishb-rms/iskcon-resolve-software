@@ -1,11 +1,10 @@
 /* ===== Visitor site ===== */
-const LOGO=`<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><circle cx="11" cy="13" r="9" fill="none" stroke="var(--brand)" stroke-width="2.5"/><circle cx="19" cy="13" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/></svg>`;
 function siteView(r){
   const pages={home:pHome,book:pBook,how:pHow,think:pThink,serve:pServe,contact:pContact,urgent:pUrgent,privacy:pPrivacy,stories:pStories,survey:()=>pSurvey(),survey3:()=>pSurvey('threeweek')};
   const body=isTicket(r)?pTicket(r.slice(7)):(pages[r]||pHome)();
   const note=S.lang!=='en'?`<div class="callout warn small" style="margin-bottom:1.25rem"><b class="t">${LIVE?'Translation note':'Prototype note'}</b>Only the headline strings are translated here, they are drafts not yet reviewed by a language owner, and the confidentiality wording stays in English until it has been translated and reviewed by a person. The real build localises every string and version-locks the consent copy across all five languages (see Behind the scenes → Build and open questions).</div>`:'';
   return `<header class="site"><div class="wrap bar">
-    <a class="brand" href="#home">${LOGO}<span>ISKCON <b>Resolve</b></span></a>
+    <a class="brand" href="#home" aria-label="ISKCON Resolve, home"><span class="logo" role="img" aria-label="ISKCON Resolve"></span></a>
     <nav class="main" aria-label="Main">${[['book','nav_talk'],['how','nav_how'],['think','nav_think'],['serve','nav_serve'],['contact','nav_contact']].map(([x,k],i)=>`<a href="#${x}" class="${i===0?'btn primary sm':''} ${r===x?'on':''}" ${r===x?'aria-current="page"':''}>${t(k)}</a>`).join('')}</nav>
     <label class="langsel"><span class="sr">Language</span><select id="langsel" data-model="lang" data-rerender data-focus="langsel" aria-label="Language">${UI_LANGS.map(([k,n])=>`<option value="${k}" ${S.lang===k?'selected':''}>${n}</option>`).join('')}</select></label>
   </div>${r!=='urgent'&&!stripGone()?`<div class="urgentstrip" id="ustrip"><div class="wrap"><span class="ustxt">${t('urgent_strip')} <a href="#urgent">${t('urgent_link')}</a></span><button class="ustrip-x" data-act="closeStrip" aria-label="Dismiss this notice">&times;</button></div></div>`:''}</header>
@@ -21,22 +20,22 @@ document.addEventListener('click',e=>{const w=document.getElementById('promise')
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('promise');if(w)w.classList.remove('open')}});
 function pHome(){return `
  <section class="hero"><h1>${t('hero_h')}</h1>
-  <p class="lead">${t('hero_p1')}</p><p class="lead2">${t('hero_p2')}</p>
+  <p class="lead">${t('hero_p1')} ${t('hero_p2')}</p>
   <p class="cta"><a class="btn primary" href="#book">${t('cta_find')}</a></p>
   <p class="muted herosmall">${t('hero_p3')}</p>
   <div class="info" id="promise"><button type="button" class="info-btn" data-act="togglePromise" aria-expanded="false" aria-controls="prom"><span class="i" aria-hidden="true">i</span>${t('conf_h')}</button>
    <div class="pop" id="prom" role="region" aria-label="${t('conf_h')}"><p>${t('conf_p1')}</p><p class="limit">${t('conf_p2')}</p></div></div></section>
- <section class="sec"><h2>Established 2002, under charter from the GBC</h2><p style="max-width:62ch">Independent of temple management. Our director founded the ombuds programmes at the US Department of the Interior and at Ashoka University, serves on the board of the International Ombudsman Association, and has trained over 400 mediators.</p></section>
- <section class="sec"><div class="cols3">
+ <section class="sec home"><h2>Established 2002, under charter from the GBC</h2><p>Independent of temple management. Our director founded the ombuds programmes at the US Department of the Interior and at Ashoka University, serves on the board of the International Ombudsman Association, and has trained over 400 mediators.</p></section>
+ <section class="sec home"><div class="cols3 pillars">
   <div><h3>You choose who you speak to</h3><p>See the whole panel, with their languages, where they are, and the communities they will not take matters from. Pick whoever feels right.</p></div>
   <div><h3>In your language, all the way through</h3><p>Choose a language at the top of the page and everything follows — the booking screens and your ticket. And you choose separately what language you want to speak in.</p></div>
   <div><h3>Nothing happens unless you decide it should</h3><p>An ombuds cannot rule on anything or make anyone do anything. That is what makes it safe to tell them things.</p></div></div></section>
- <section class="sec"><div class="grid g2"><div class="stack"><h2>${LIVE&&LV.mail?'If you would rather we never knew who you were.':'We never ask who you are.'}</h2>
+ <section class="sec home"><div class="intro"><h2>${LIVE&&LV.mail?'If you would rather we never knew who you were.':'We never ask who you are.'}</h2>
    <p>${LIVE&&LV.mail?'Some people are comfortable using their own name. Others are not, and have good reasons. Both are fine here, and you do not have to explain which you are.':'Some people are comfortable using their own name. Others are not, and have good reasons. Here you do not have to choose: there is nowhere to type a name, an email address or a phone number.'}</p></div>
-  <div class="stack">${LIVE&&LV.mail?'<div class="card"><b>Any name will do.</b> Invent one. We will use it, and we will not ask. A name and an email address are optional: you only need them if you want your ticket and reminders by email.</div>':'<div class="card"><b>No name, no email, no phone.</b> We ask only which part of the world you are in and which language you would like to speak. Nothing else identifies you.</div>'}
+  <div class="cardrow">${LIVE&&LV.mail?'<div class="card"><b>Any name will do.</b> Invent one. We will use it, and we will not ask. A name and an email address are optional: you only need them if you want your ticket and reminders by email.</div>':'<div class="card"><b>No name, no email, no phone.</b> We ask only which part of the world you are in and which language you would like to speak. Nothing else identifies you.</div>'}
    ${LIVE&&LV.mail?'<div class="card"><b>Make a new email address.</b> If you would like emails, and yours has your name in it, open a free one somewhere. Two minutes, nothing connected to you, used only for this. Or skip email: your private ticket link holds your booking, a calendar file and the video link.</div>':'<div class="card"><b>A private link instead of an email.</b> When you book you get a ticket link. It holds your booking, a calendar file and the video link. It stays on your device. We cannot send it to you, so we cannot lose it to anyone else.</div>'}
    <div class="card"><b>Stay off camera.</b> Say so when you book. Your ombuds will know beforehand, and will stay on camera themselves unless you ask otherwise — so you are not speaking into the dark.</div>
-   <p class="small muted">${LIVE&&LV.mail?'One practical thing: if you use a made-up name and a new address, keep that address. It is the only way back to your conversation if you want a second one. And keep your ticket link too.':'One practical thing: keep your ticket link. It is the only way back to your booking, and we have no way to find it for you.'}</p></div></div></section>`}
+   </div><p class="small muted note">${LIVE&&LV.mail?'One practical thing: if you use a made-up name and a new address, keep that address. It is the only way back to your conversation if you want a second one. And keep your ticket link too.':'One practical thing: keep your ticket link. It is the only way back to your booking, and we have no way to find it for you.'}</p></section>`}
 
 /* ---------- How it works (spec 5.2) ---------- */
 function pHow(){return `<div class="stack-lg" style="max-width:760px"><div class="stack"><h1>It is an unfamiliar word for a simple thing.</h1>
