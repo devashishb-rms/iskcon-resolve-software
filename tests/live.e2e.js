@@ -82,6 +82,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await v.waitForURL(/#ticket\//); await v.waitForSelector('text=You are booked.');
     ticketUrl = v.url();
     const link = await v.locator('#meetlink').innerText(); assert.match(link, /^https:\/\//);
+    assert.ok(!(await v.locator('main').innerText()).includes('IP address'), 'the ticket must not claim anything about IP addresses that the web server log contradicts');
     assert.ok(await v.locator('text=contact-1').count() > 0);
     assert.equal(await v.locator('input[name*=email], input[name*=phone], input[type=tel]').count(), 0);
   });
@@ -132,6 +133,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ✔ '
     await c.goto(base + '#how'); await c.waitForSelector('text=If a conversation is not enough');
     for (const t of ['Mediation', 'Arbitration', 'Something else entirely', 'It suits almost nothing else.', 'You agree in advance to accept what they decide.']) assert.ok(await c.locator('text=' + t).count() > 0, t);
     assert.ok(await c.locator('text=and any email we send').count() > 0, 'the language FAQ mentions emails when they exist');
+    await c.goto(base + '#privacy'); await c.waitForSelector('text=Web server log');
+    assert.ok((await c.locator('main').innerText()).includes('your IP address'), 'the privacy page is honest that the web server keeps a standard access log');
   });
 
   await test('the morning-after link (#again/<person>) lands on that person\'s times and carries nothing', async () => {
