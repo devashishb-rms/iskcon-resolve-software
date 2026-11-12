@@ -5,7 +5,7 @@ const T={
  en:{
   nav_talk:"Talk to someone",
   nav_how:"How it works",
-  nav_think:"Think it through first",
+  nav_think:"Think it through",
   nav_serve:"Serve as an ombuds",
   nav_contact:"Contact",
   hero_h:"Somewhere to think it through.",
@@ -40,7 +40,7 @@ const T={
  hi:{
   nav_talk:"किसी से बात करें",
   nav_how:"यह कैसे काम करता है",
-  nav_think:"पहले खुद सोचें",
+  nav_think:"ख़ुद सोचें",
   nav_serve:"ओम्बड्स के रूप में सेवा करें",
   nav_contact:"संपर्क",
   hero_h:"सोचने-समझने के लिए एक जगह।",
@@ -70,7 +70,7 @@ const T={
  bn:{
   nav_talk:"কারও সঙ্গে কথা বলুন",
   nav_how:"এটি কীভাবে কাজ করে",
-  nav_think:"আগে নিজে ভেবে দেখুন",
+  nav_think:"নিজে ভেবে দেখুন",
   nav_serve:"ওম্বাডস হিসেবে সেবা করুন",
   nav_contact:"যোগাযোগ",
   hero_h:"ভেবে দেখার জন্য একটি জায়গা।",
@@ -100,7 +100,7 @@ const T={
  es:{
   nav_talk:"Hablar con alguien",
   nav_how:"Cómo funciona",
-  nav_think:"Piénsalo primero",
+  nav_think:"Piénsalo",
   nav_serve:"Servir como ombuds",
   nav_contact:"Contacto",
   hero_h:"Un lugar para pensarlo con calma.",
@@ -130,7 +130,7 @@ const T={
  ru:{
   nav_talk:"Поговорить с кем-то",
   nav_how:"Как это работает",
-  nav_think:"Сначала обдумать самому",
+  nav_think:"Обдумать самому",
   nav_serve:"Стать омбудсменом",
   nav_contact:"Контакты",
   hero_h:"Место, где можно всё обдумать.",

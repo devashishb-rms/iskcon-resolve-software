@@ -483,3 +483,12 @@ main.vis .stack-lg>.muted,main.vis .stack>.muted{text-align:center;margin-inline
 .hero .lead,.hero .herosmall,.sec.home>p{max-width:var(--home-measure);margin-inline:auto}
 .hero .lead{font-size:1.1rem}
 .hero .cta,.hero p{margin-inline:auto}.hero .cta{max-width:none}
+
+/* every visitor page: blocks placed in the page column sit centred, not at the left edge */
+main.vis .stack-lg>:is(.card,.callout,fieldset,.stack,.grid,.chips,.row,dl){margin-inline:auto}
+main.vis .stack-lg>.callout{max-width:720px}
+main.vis .pathcard{text-align:center}
+main.vis .pathcard h2{text-align:center;margin-inline:auto}
+main.vis .pathcard .endlist{text-align:left}
+main.vis .pathq .door{text-align:center}
+main.vis .pathcard{margin-top:2rem}
