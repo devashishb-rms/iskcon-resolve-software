@@ -16,7 +16,7 @@ Add `?demo` to the address for the old self-contained sandbox.
 1. **No admin login exists yet.** Create one on the server (see below) and choose the email.
 2. **Google Meet links** (account iskcon.resolve.consult@gmail.com): until set up, bookings get a private Jitsi link. Needs a Google Cloud project, OAuth desktop client, then `node scripts/google-auth.js` (still to be written) and GOOGLE_* values in `/etc/iskcon-resolve.env`.
 3. **"Continue with Google" for ombuds**: needs a Google Cloud *web* OAuth client with redirect `https://13-211-69-125.sslip.io/api/auth/google/callback` (Google may refuse the sslip.io domain; a real domain is better) + GOOGLE_OAUTH_CLIENT_ID/SECRET + PUBLIC_URL in `/etc/iskcon-resolve.env`. Code is written, untested against Google.
-4. **Matching by skills (conflicts with the current privacy rule).** Proposal: optional fixed-choice question (the nine issue groups, no free text) that ranks, never filters.
+4. ~~Matching by skills~~ **DECIDED (yes, 12 Nov):** optional fixed-choice question (the nine issue groups, no free text) that only ranks ombuds by experience, never filters; skippable; counted as an independent counter, never stored with a booking.
 5. **Sample ombuds are bookable** (marked "Sample"). Pause them as real ombuds are approved.
 6. **SSH is open to 0.0.0.0/0** (rule sgr-09edffe76f18dd8ac). Restrict or remove when done.
 
@@ -25,7 +25,7 @@ Create an admin on the server:
 
 ## Backlog
 - [ ] **Read `docs/ISKCON-Resolve-build-specification with VV edits.docx` and implement every requirement** (gap analysis first; may mean restructuring the codebase). NOT STARTED.
-- [ ] Visitor intake screen (general, non-identifying questions for analytics) + suggested matching (needs decision 4).
+- [ ] Visitor intake screen (general, non-identifying questions for analytics) + ranked matching (decision 4 made: build it).
 - [ ] Ombuds closing form, case records, mentor prompt, annual report, inboxes, access levels, in the live version (still demo-only).
 - [ ] Real invitation email (needs an email service; today the PM copies the private link).
 - [ ] scripts/google-auth.js for the Meet account; test Meet and Google sign-in end to end.
