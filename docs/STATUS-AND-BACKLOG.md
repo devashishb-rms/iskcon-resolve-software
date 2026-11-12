@@ -23,7 +23,9 @@
 
 **Mentor/trainee decision (user, 12 Nov):** build both tiers as an OPTIONAL feature, off by default; the sponsor decides later. Plan: a small `settings` table (key/value) and an "Options" tab in the Project Manager's admin panel with two switches: `survey_variant` (ten | spec) and `mentor_tiers` (off | on). With `mentor_tiers` off the system behaves exactly as today (roles: ombuds, pm, director). With it on: trainee and mentor roles, mentor assignment at onboarding, mentee counts / wellbeing flags / third-conversation flag visible to the mentor only, trainee bookings hidden.
 
-**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (two-step sign-in approach), plus the Google Cloud setup for Meet links and Google sign-in.
+**Two-step sign-in decision (user, 12 Nov):** only via Google sign-in/OAuth (the person's own Google 2-step). No TOTP for password users. Note: password sign-in therefore has no second step; the Project Manager should invite people to use Google sign-in. A later option, if wanted: a per-account switch "Google sign-in only" that disables the password.
+
+**Still open (needs the user):** the remaining questions in `docs/GAP-ANALYSIS.md` (nothing else blocking; see the list below), plus the Google Cloud setup for Meet links and Google sign-in.
 
 ---
 
