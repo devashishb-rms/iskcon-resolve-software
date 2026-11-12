@@ -1,4 +1,10 @@
-# ISKCON Resolve — interactive prototype
+# ISKCON Resolve
+
+> **This repository now contains the working version** of the service: Node 22 + SQLite, anonymous booking, ombuds onboarding, optional email, and the Project Manager's admin panel. **Start with [`docs/HANDOVER.md`](docs/HANDOVER.md)**; current status and what is next are in [`docs/STATUS-AND-BACKLOG.md`](docs/STATUS-AND-BACKLOG.md). Quick start: `npm start` (needs Node 22.13+), then open http://localhost:8080.
+>
+> The rest of this README describes the original **front-end-only prototype**, which still runs: add `?demo` to the address, or serve `public/` from any static host. Where it says "no backend" or "no database", it is talking about that demo mode.
+
+## The original interactive prototype
 
 A working, clickable prototype of the ISKCON Resolve confidential booking service and its behind-the-scenes console, built from the *ISKCON Resolve build specification (with VV edits)*. All people and data are **fictional samples**.
 
