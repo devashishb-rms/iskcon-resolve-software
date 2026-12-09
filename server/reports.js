@@ -1,7 +1,7 @@
 'use strict';
 /* The three reports (spec 3.5). Counts only: nothing here can show what was said, or who anyone is.
    - capacity(): for the Director (and, later, mentors). Per-ombuds figures are for capacity only, so they never leave this view.
-   - funnel():   for the Project Manager. Anonymous counters.
+   - funnel():   for the Administrator. Anonymous counters.
    - annual():   for the GBC. Reads the view annual_cases, which has NO ombuds_id, NO exact dates and only the six reporting regions,
                  and every figure goes through publish(): nothing below five is ever returned (not as 0, 1... but as "withheld"), including cross-tabs.
    The suppression is a formula in this file, not a step someone remembers. */

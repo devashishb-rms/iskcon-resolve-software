@@ -1,5 +1,5 @@
 'use strict';
-/* Project Manager and Director: invitations, offers to serve, review and approval, settings, reports, coverage. */
+/* Administrator and Director: invitations, offers to serve, review and approval, settings, reports, coverage. */
 const crypto = require('crypto');
 const A = require('../../availability');
 const D = require('../../db');
@@ -188,7 +188,7 @@ module.exports = function register(kit) {
     return { ok: true };
   });
 
-  /* Organisation-wide options (survey choice, mentor tiers). Only the Project Manager and Director can read or change them. */
+  /* Organisation-wide options (survey choice, mentor tiers). Only the Administrator and Director can read or change them. */
   route('GET', '/api/admin/settings', req => {
     requireAdmin(req);
     return { settings: settings.describe() };

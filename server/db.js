@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, c
   took_place TEXT, duration_band TEXT, terms_stated_early TEXT, options_set_out TEXT, camera_state TEXT, pointed_toward TEXT, topic_mismatch TEXT, mismatch_outcome TEXT,
   gave_direct_contact TEXT, mentor_consulted TEXT, wellbeing_flag TEXT);
 CREATE INDEX IF NOT EXISTS ix_conv_case ON conversations(case_number);
-/* The ombuds' photograph. cur_* is what visitors see; new_* waits for the Project Manager's approval when the person is already live. */
+/* The ombuds' photograph. cur_* is what visitors see; new_* waits for the Administrator's approval when the person is already live. */
 CREATE TABLE IF NOT EXISTS photos(staff_id TEXT PRIMARY KEY, mime TEXT, data BLOB, updated INTEGER, new_mime TEXT, new_data BLOB, new_updated INTEGER);
 /* Optional: only if a visitor chooses "email me my ticket". Encrypted, kept apart from everything else, deleted at 30 days. */
 CREATE TABLE IF NOT EXISTS contact_details(contact_m INTEGER PRIMARY KEY, name_enc TEXT, email_enc TEXT NOT NULL, ticket_enc TEXT, tz TEXT, ui_lang TEXT, plain INTEGER NOT NULL DEFAULT 1, origin TEXT, created INTEGER NOT NULL);
@@ -82,6 +82,14 @@ const MIGRATIONS = [
     name: 'administrators activity log, and last-seen time on sessions',
     up: db => {
       db.exec(AUDIT);
+    },
+  },
+  {
+    v: 5,
+    name: "role 'pm' (Project Manager) becomes 'admin' (Administrator)",
+    up: db => {
+      db.exec("UPDATE staff SET role='admin' WHERE role='pm'");
+      db.exec("UPDATE staff SET name='Administrator' WHERE role='admin' AND name='Project Manager'");
     },
   },
 ];

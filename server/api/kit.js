@@ -301,7 +301,7 @@ function createKit(db, opts = {}) {
     if (!u || u.status === 'closed') return null;
     const now = Date.now(),
       last = s.seen || s.exp - SESSION_MS;
-    if (['pm', 'director'].includes(u.role) && now - last > ADMIN_IDLE_MS) {
+    if (['admin', 'director'].includes(u.role) && now - last > ADMIN_IDLE_MS) {
       q('DELETE FROM sessions WHERE h=?').run(s.h); // idle too long: sign in again
       return null;
     }
@@ -364,7 +364,7 @@ function createKit(db, opts = {}) {
   };
   function writeAudit(req, action, body, out) {
     const who = action === 'sign_in' ? out && out.user : sessionUser(req);
-    if (!who || !['pm', 'director'].includes(who.role)) return; // only administrators' actions are logged
+    if (!who || !['admin', 'director'].includes(who.role)) return; // only administrators' actions are logged
     const sp = new URL(req.url, 'http://x').searchParams;
     const t = String(
       (body && (body.id || body.key)) || (out && typeof out.id === 'string' && out.id) || sp.get('id') || ''
@@ -388,13 +388,13 @@ function createKit(db, opts = {}) {
   };
 
   /* ====================== onboarding ======================
-     PM invites by email -> the person fills in their details (draft saved on the server, keyed by the private link)
+     The Administrator invites by email -> the person fills in their details (draft saved on the server, keyed by the private link)
      -> creates their account with a password or Google -> waits for approval -> goes live.
      Availability and the monthly limit apply at once; anything a visitor reads, or that affects matching, waits for approval. */
   const requireAdmin = req => {
     const u = requireUser(req);
-    if (!['pm', 'director'].includes(u.role))
-      throw new HttpError(403, 'Only the Project Manager can do that.', 'forbidden');
+    if (!['admin', 'director'].includes(u.role))
+      throw new HttpError(403, 'Only the Administrator can do that.', 'forbidden');
     return u;
   };
 
@@ -454,7 +454,7 @@ function createKit(db, opts = {}) {
 
   const hasHours = tpl => Object.values(tpl).some(ws => ws.length);
 
-  /* If email is set up, the invitation can be sent from here. Otherwise the Project Manager copies the private link. */
+  /* If email is set up, the invitation can be sent from here. Otherwise the Administrator copies the private link. */
   async function emailInvite(req, ctx, to, name, tk) {
     if (!mailer) return false;
     try {

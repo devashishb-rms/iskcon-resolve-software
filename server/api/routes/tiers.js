@@ -113,7 +113,7 @@ module.exports = function register(kit) {
     requireAdmin(req);
     const now = Date.now();
     const people = q(
-      "SELECT id,name,email,role,status,is_mentor,mentor_id,sample FROM staff WHERE role IN ('ombuds','trainee','pm','director') ORDER BY CASE role WHEN 'director' THEN 0 WHEN 'pm' THEN 1 WHEN 'ombuds' THEN 2 ELSE 3 END, name"
+      "SELECT id,name,email,role,status,is_mentor,mentor_id,sample FROM staff WHERE role IN ('ombuds','trainee','admin','director') ORDER BY CASE role WHEN 'director' THEN 0 WHEN 'admin' THEN 1 WHEN 'ombuds' THEN 2 ELSE 3 END, name"
     )
       .all()
       .map(p => ({

@@ -19,10 +19,10 @@ const tiersOn = () => !!(LV.me && LV.me.tiers);
 function trainTab() {
   const u = LV.me;
   return `<div class="stack"><div class="card stack"><h2 style="font-size:1.3rem">Welcome to your training</h2>
-   <p>You are a <b>trainee</b>. Trainees do not take bookings and are never shown to visitors. ${u.mentorName ? `Your mentor is <b>${esc(u.mentorName)}</b>.` : '<b>A mentor has not been assigned to you yet.</b> The Project Manager will do that.'}</p>
-   <p class="muted">Your mentor guides your practice and tells the Project Manager when you are ready. At that point you are promoted to ombuds, and you set your availability and monthly limit.</p></div>
+   <p>You are a <b>trainee</b>. Trainees do not take bookings and are never shown to visitors. ${u.mentorName ? `Your mentor is <b>${esc(u.mentorName)}</b>.` : '<b>A mentor has not been assigned to you yet.</b> The Administrator will do that.'}</p>
+   <p class="muted">Your mentor guides your practice and tells the Administrator when you are ready. At that point you are promoted to ombuds, and you set your availability and monthly limit.</p></div>
    <div class="card flat"><b>Training materials and sessions you may join</b><p class="small muted" style="margin-top:.3rem">They are shared by your mentor and on the organisation's shared drive, not in this system. Nothing about a real conversation is ever shown to a trainee here.</p></div>
-   <p class="small muted">Use the Profile tab to keep your own details up to date. Anything a visitor would read is checked by the Project Manager first.</p></div>`;
+   <p class="small muted">Use the Profile tab to keep your own details up to date. Anything a visitor would read is checked by the Administrator first.</p></div>`;
 }
 
 /* ---------- the mentor's view: counts and flags only ---------- */
@@ -47,7 +47,7 @@ function mentTab() {
   }
   const L = LV4.ment;
   return `<div class="stack-lg"><div><h2>Your mentees</h2><p class="muted">You see <b>counts and flags only</b>: how many conversations, whether a matter has reached a third conversation, and how they are. Never what a matter was about, who it concerned, or a case number. Practice reflections stay in the mentors' shared drive.</p></div>
-   ${L.length ? `<div class="card scroll"><table class="kept"><thead><tr><th>Name</th><th>Conversations</th><th>This month</th><th>Reached a third</th><th>Mentor not yet consulted</th><th>Wellbeing, last 90 days</th><th>Last recorded</th></tr></thead><tbody>${L.map(m => `<tr><td><b>${esc(m.name)}</b><br><span class="chip">${m.role === 'trainee' ? 'Trainee' : 'Ombuds'}</span></td><td>${m.conversations}</td><td>${m.thisMonth}</td><td>${m.reachedThree}</td><td>${m.mentorNotYet ? `<span class="chip warn">${m.mentorNotYet}</span>` : '0'}</td><td>${m.wellbeing.heavy || m.wellbeing.limit ? `<span class="chip ${m.wellbeing.limit ? 'bad' : 'warn'}">${m.wellbeing.heavy} heavy · ${m.wellbeing.limit} at the limit</span>` : '<span class="chip ok">no flags</span>'}</td><td>${m.lastRecorded ? esc(fmtL(m.lastRecorded, 'en-GB', { day: 'numeric', month: 'short' })) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card flat"><b>No mentees yet.</b><p class="small muted" style="margin-top:.3rem">When the Project Manager assigns someone to you, they appear here.</p></div>'}</div>`;
+   ${L.length ? `<div class="card scroll"><table class="kept"><thead><tr><th>Name</th><th>Conversations</th><th>This month</th><th>Reached a third</th><th>Mentor not yet consulted</th><th>Wellbeing, last 90 days</th><th>Last recorded</th></tr></thead><tbody>${L.map(m => `<tr><td><b>${esc(m.name)}</b><br><span class="chip">${m.role === 'trainee' ? 'Trainee' : 'Ombuds'}</span></td><td>${m.conversations}</td><td>${m.thisMonth}</td><td>${m.reachedThree}</td><td>${m.mentorNotYet ? `<span class="chip warn">${m.mentorNotYet}</span>` : '0'}</td><td>${m.wellbeing.heavy || m.wellbeing.limit ? `<span class="chip ${m.wellbeing.limit ? 'bad' : 'warn'}">${m.wellbeing.heavy} heavy · ${m.wellbeing.limit} at the limit</span>` : '<span class="chip ok">no flags</span>'}</td><td>${m.lastRecorded ? esc(fmtL(m.lastRecorded, 'en-GB', { day: 'numeric', month: 'short' })) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card flat"><b>No mentees yet.</b><p class="small muted" style="margin-top:.3rem">When the Administrator assigns someone to you, they appear here.</p></div>'}</div>`;
 }
 ACT.mtRetry = () => {
   LV4.mentErr = '';
@@ -216,7 +216,7 @@ const MATRIX = [
     'Case content. Who a matter concerns.',
   ],
   [
-    'Project Manager',
+    'Administrator',
     'Panel profiles, onboarding, the funnel and the reports, legal names (admin only)',
     'What was said in any conversation.',
   ],
@@ -253,8 +253,8 @@ function adAccess() {
      .join(
        ''
      )}</tbody></table>${A.tiers ? '' : '<p class="small muted" style="margin-top:.5rem">The Trainee and Mentor tiers are switched off (Admin > Options).</p>'}</section>
-   <section class="card scroll"><h3>Who has an account</h3><table class="kept"><thead><tr><th>Name</th><th>Role</th><th>Status</th>${A.tiers ? '<th>Mentor</th>' : ''}</tr></thead><tbody>${A.people.map(p => `<tr><td><b>${esc(p.name || p.email || '—')}</b>${p.sample ? ' <span class="chip">Sample</span>' : ''}<br><span class="small muted">${esc(p.email || 'no login')}</span></td><td>${p.role === 'pm' ? 'Project Manager' : p.role === 'director' ? 'Director' : p.role === 'trainee' ? 'Trainee' : p.isMentor ? 'Ombuds, mentor' : 'Ombuds'}</td><td>${esc(p.status)}</td>${A.tiers ? `<td>${esc(p.mentorName || '—')}</td>` : ''}</tr>`).join('')}</tbody></table></section>
-   <section class="card stack"><h3>Quarterly access review</h3><p class="muted">Done by the Project Manager and the Director together. Tick what you have checked. Two figures are checked for you.</p>
+   <section class="card scroll"><h3>Who has an account</h3><table class="kept"><thead><tr><th>Name</th><th>Role</th><th>Status</th>${A.tiers ? '<th>Mentor</th>' : ''}</tr></thead><tbody>${A.people.map(p => `<tr><td><b>${esc(p.name || p.email || '—')}</b>${p.sample ? ' <span class="chip">Sample</span>' : ''}<br><span class="small muted">${esc(p.email || 'no login')}</span></td><td>${p.role === 'admin' ? 'Administrator' : p.role === 'director' ? 'Director' : p.role === 'trainee' ? 'Trainee' : p.isMentor ? 'Ombuds, mentor' : 'Ombuds'}</td><td>${esc(p.status)}</td>${A.tiers ? `<td>${esc(p.mentorName || '—')}</td>` : ''}</tr>`).join('')}</tbody></table></section>
+   <section class="card stack"><h3>Quarterly access review</h3><p class="muted">Done by the Administrator and the Director together. Tick what you have checked. Two figures are checked for you.</p>
     <p class="small"><b>Checked by the system now:</b> ${ev.staleTimes === 0 ? 'no booking older than 30 days still holds an exact time' : `<span class="chip bad">${ev.staleTimes} older booking(s) still hold an exact time</span>`} · ${ev.staleAddresses === 0 ? 'no email address older than 30 days is stored' : `<span class="chip bad">${ev.staleAddresses} older address(es) are still stored</span>`} · ${ev.closedAccounts} closed account${ev.closedAccounts === 1 ? '' : 's'}.</p>
     <form data-live-form="none" novalidate class="stack" style="gap:.5rem">${A.items.map((t, i) => `<label class="choice" style="align-items:flex-start"><input type="checkbox" data-review="${i}" ${R[i] ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</form>
     ${LV4.accessMsg ? `<div class="callout ok" role="status">${esc(LV4.accessMsg)}</div>` : ''}

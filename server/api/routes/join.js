@@ -33,7 +33,7 @@ module.exports = function register(kit) {
     if (!r)
       throw new HttpError(
         404,
-        'This invitation link has expired or has already been used. Ask the Project Manager for a new one.',
+        'This invitation link has expired or has already been used. Ask the Administrator for a new one.',
         'invite'
       );
     const o = D.toOmbuds(r),

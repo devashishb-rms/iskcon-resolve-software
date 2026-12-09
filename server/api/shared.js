@@ -7,7 +7,7 @@ const COUNTER_RX =
   /^(door_(browse|narrow)|s_[a-z]+|conv_(browse|narrow)|conn_[a-z]+|q_(lang|reg|gen|cat|first)_[a-zA-Z0-9]+|site_[a-z]{2}|path_E[1-7]|unmet_[0-4])$/;
 
 const SESSION_MS = 7 * 24 * 3600e3;
-const ADMIN_IDLE_MS = 12 * 3600e3; // the Project Manager and Director are signed out after 12 hours without use
+const ADMIN_IDLE_MS = 12 * 3600e3; // the Administrator and Director are signed out after 12 hours without use
 
 const SEND_BACK_REASONS = [
   'Please shorten your introduction',
@@ -15,7 +15,7 @@ const SEND_BACK_REASONS = [
   'We could not verify your legal name',
   'Please check your languages and levels',
   'Please check your time zone and region',
-  'Something else: the Project Manager will be in touch',
+  'Something else: the Administrator will be in touch',
 ];
 
 const INVITE_DAYS = 14;

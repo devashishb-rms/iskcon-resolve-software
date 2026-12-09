@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 /* Create or reset a staff login.
-   node scripts/create-user.js <email> <role: ombuds|pm|director> "<Display name>" [ombuds-id]
+   node scripts/create-user.js <email> <role: ombuds|admin|director> "<Display name>" [ombuds-id]
    Password: pass it in the RESOLVE_PASSWORD environment variable, or leave it unset and one is generated and printed once.
    An existing ombuds-id links the login to that profile (e.g. one of the sample ombuds, o1..o12). */
 const crypto = require('crypto');
 const path = require('path');
 const D = require('../server/db');
 
-const [email, role = 'ombuds', name = '', oid] = process.argv.slice(2);
-if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !['ombuds', 'pm', 'director'].includes(role)) {
-  console.error('Usage: node scripts/create-user.js <email> <ombuds|pm|director> "<name>" [ombuds-id]');
+const [email, roleArg = 'ombuds', name = '', oid] = process.argv.slice(2);
+const role = roleArg === 'pm' ? 'admin' : roleArg; // the old name still works
+if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !['ombuds', 'admin', 'director'].includes(role)) {
+  console.error('Usage: node scripts/create-user.js <email> <ombuds|admin|director> "<name>" [ombuds-id]');
   process.exit(1);
 }
 const db = D.open(process.env.DB_PATH || path.join(__dirname, '..', 'data', 'resolve.db'));

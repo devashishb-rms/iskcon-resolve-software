@@ -1,4 +1,4 @@
-/* ===== Live mode: ombuds onboarding, the profile and schedule pages, and the Project Manager's admin panel =====
+/* ===== Live mode: ombuds onboarding, the profile and schedule pages, and the Administrator's admin panel =====
    Follows docs/ISKCON-Resolve-ombuds-onboarding.pdf. The invited person fills in their details (a draft is kept on the server,
    keyed by the private link), then creates an account with a password or Google, then waits for approval.
    The same form is the profile page afterwards, and the same week editor is the schedule page. */
@@ -84,7 +84,7 @@ function section(cx, i) {
     return `<fieldset class="fs"><legend class="h3">Who you are</legend>
     ${photoCard(cx)}
     ${inp('name', 'Your name as devotees know you (diksha name)', 'autocomplete="off" maxlength="80"')}<p class="small muted" style="margin-top:-.4rem">Shown to visitors.</p>
-    ${inp('legal', 'Your legal name', 'autocomplete="off" maxlength="120"')}<p class="small muted" style="margin-top:-.4rem">Held for verification only. Only the Project Manager can see it. Visitors never do.</p>
+    ${inp('legal', 'Your legal name', 'autocomplete="off" maxlength="120"')}<p class="small muted" style="margin-top:-.4rem">Held for verification only. Only the Administrator can see it. Visitors never do.</p>
     <fieldset class="fs"><legend class="legend">Man or woman</legend><div class="choices">${[
       ['m', 'Man'],
       ['f', 'Woman'],
@@ -417,9 +417,9 @@ function joinView(tk) {
   }
   if (J.state === 'loading') return loadingBlock('Opening your invitation');
   if (J.state === 'gone')
-    return `<div class="stack-lg" style="max-width:600px"><h1>This invitation link is no longer valid.</h1><p>It may have expired, or it has already been used. Ask the Project Manager to send you a new one.</p><div class="row"><a class="btn" href="#signin">I already have an account</a></div></div>`;
+    return `<div class="stack-lg" style="max-width:600px"><h1>This invitation link is no longer valid.</h1><p>It may have expired, or it has already been used. Ask the Administrator to send you a new one.</p><div class="row"><a class="btn" href="#signin">I already have an account</a></div></div>`;
   if (J.state === 'done')
-    return `<div class="stack-lg" style="max-width:640px"><h1>Thank you. You are all set.</h1><div class="callout ok"><b class="t">Waiting for approval</b>The Project Manager will review what you wrote. Nothing is shown to visitors until they approve it, and you will see the result here. Your availability is already saved.</div><div class="row"><a class="btn primary" href="#me">Go to my workspace</a></div></div>`;
+    return `<div class="stack-lg" style="max-width:640px"><h1>Thank you. You are all set.</h1><div class="callout ok"><b class="t">Waiting for approval</b>The Administrator will review what you wrote. Nothing is shown to visitors until they approve it, and you will see the result here. Your availability is already saved.</div><div class="row"><a class="btn primary" href="#me">Go to my workspace</a></div></div>`;
   const s = J.step,
     qerr = LV.qs && LV.qs.get('e');
   const bar = `<ol class="stepsbar" aria-label="Progress">${J.steps.map((st, i) => `<li class="${st === s ? 'on' : st < s ? 'done' : ''}" ${st === s ? 'aria-current="step"' : ''}><span class="stepn">${i + 1}</span><span class="stepl">${STEP_NAMES[st]}</span></li>`).join('')}</ol>`;
@@ -443,8 +443,8 @@ function joinFinal(J) {
   const F = J.form,
     P = J.problems,
     pv = previewOmbuds(F, tzOff(F), J.photoUrl);
-  return `<fieldset class="fs"><legend class="h3">Create your account</legend><p class="muted">This is what visitors will read once the Project Manager approves it. Your legal name is not shown.</p>${profileCard(pv, false)}
-   <div class="card flat small"><b>Held for the Project Manager only:</b> legal name ${esc(F.legal || '—')}. <b>Your sign-in email:</b> ${esc(J.email)}.</div>
+  return `<fieldset class="fs"><legend class="h3">Create your account</legend><p class="muted">This is what visitors will read once the Administrator approves it. Your legal name is not shown.</p>${profileCard(pv, false)}
+   <div class="card flat small"><b>Held for the Administrator only:</b> legal name ${esc(F.legal || '—')}. <b>Your sign-in email:</b> ${esc(J.email)}.</div>
    ${
      Object.keys(P).length
        ? `<div class="callout bad" role="alert"><b class="t">A few answers still need attention</b><ul style="margin:.3rem 0 0 1.1rem">${Object.keys(
@@ -564,7 +564,7 @@ function stepProblems(F, step, avail) {
   if (step === 0) {
     if (!F.name.trim()) need('name', 'Please tell us the name visitors will know you by.');
     if (!F.legal.trim())
-      need('legal', 'Your legal name is needed so the Project Manager can verify you. Visitors never see it.');
+      need('legal', 'Your legal name is needed so the Administrator can verify you. Visitors never see it.');
     if (!F.g) need('g', 'Please choose man or woman.');
     if (!F.reg) need('reg', 'Please choose the region you are in.');
     if (!F.tz) need('tz', 'Please choose your time zone.');
@@ -708,13 +708,13 @@ function statusBanner(u) {
   const s = u.status;
   if (s === 'live' && !u.hasPending) return '';
   if (s === 'live' && u.hasPending)
-    return `<div class="callout warn" role="status"><b class="t">Changes waiting for approval</b>Visitors still see your approved profile. Your changes go live once the Project Manager approves them. Your availability and monthly limit already apply.</div>`;
+    return `<div class="callout warn" role="status"><b class="t">Changes waiting for approval</b>Visitors still see your approved profile. Your changes go live once the Administrator approves them. Your availability and monthly limit already apply.</div>`;
   if (s === 'pending')
-    return `<div class="callout warn" role="status"><b class="t">Waiting for approval</b>The Project Manager is reviewing your details. You will be live as soon as they approve. Your availability is already saved.</div>`;
+    return `<div class="callout warn" role="status"><b class="t">Waiting for approval</b>The Administrator is reviewing your details. You will be live as soon as they approve. Your availability is already saved.</div>`;
   if (s === 'invited' || u.sentBack)
     return `<div class="callout warn" role="status"><b class="t">Sent back</b>${esc(u.sentBack || 'Please review your details.')}. Your answers are kept; change what you need on the Profile tab and send again.</div>`;
   if (s === 'paused')
-    return `<div class="callout" role="status"><b class="t">On a break</b>You are not shown to visitors. Existing bookings are unchanged. The Project Manager can resume you.</div>`;
+    return `<div class="callout" role="status"><b class="t">On a break</b>You are not shown to visitors. Existing bookings are unchanged. The Administrator can resume you.</div>`;
   return '';
 }
 function pfBar() {
@@ -735,7 +735,7 @@ function profileTab() {
           : '')
     ),
     P = p.problems;
-  return `<div class="stack-lg"><p class="muted">${live ? 'Changes to anything a visitor reads, or that affects matching, are checked by the Project Manager before they show. Your monthly limit applies at once.' : 'Your details are saved here.'}</p>
+  return `<div class="stack-lg"><p class="muted">${live ? 'Changes to anything a visitor reads, or that affects matching, are checked by the Administrator before they show. Your monthly limit applies at once.' : 'Your details are saved here.'}</p>
    ${
      Object.keys(P).length
        ? `<div class="callout bad" role="alert"><b class="t">A few answers need attention</b><ul style="margin:.3rem 0 0 1.1rem">${Object.keys(
@@ -775,7 +775,7 @@ ACT.pfSave = async () => {
     p.msg =
       j.status === 'live'
         ? j.pending
-          ? 'Saved. Waiting for the Project Manager to approve what visitors will read.'
+          ? 'Saved. Waiting for the Administrator to approve what visitors will read.'
           : 'Saved. Nothing visible changed.'
         : 'Saved.';
     const u = await api('/me');
@@ -841,7 +841,7 @@ ACT.avSave = async () => {
   render();
 };
 
-/* ============ the Project Manager's admin panel: #admin ============ */
+/* ============ the Administrator's admin panel: #admin ============ */
 function adminGate() {
   if (LV.me === undefined) {
     loadMe();
@@ -851,9 +851,9 @@ function adminGate() {
     setTimeout(() => go('signin'), 0);
     return '';
   }
-  if (!['pm', 'director'].includes(LV.me.role))
+  if (!['admin', 'director'].includes(LV.me.role))
     return staffShell(
-      `<div class="stack-lg" style="max-width:600px"><h1>This page is for the Project Manager.</h1><div class="row"><a class="btn primary" href="#me">Back to my workspace</a></div></div>`
+      `<div class="stack-lg" style="max-width:600px"><h1>This page is for the Administrator.</h1><div class="row"><a class="btn primary" href="#me">Back to my workspace</a></div></div>`
     );
   if (!LV2.ad) {
     LV2.ad = {
@@ -1065,7 +1065,7 @@ async function loadAudit() {
 function adAudit() {
   const L = LV2.ad.audit;
   if (!L) return loadingBlock('Loading');
-  return `<div class="stack" style="max-width:820px"><p class="muted">What the Project Manager and Director have done on this site: who, what, to whom, and when. It never contains anything a visitor said or booked, and entries are removed after 400 days.</p>
+  return `<div class="stack" style="max-width:820px"><p class="muted">What the Administrator and Director have done on this site: who, what, to whom, and when. It never contains anything a visitor said or booked, and entries are removed after 400 days.</p>
    ${
      L.length
        ? `<div class="card scroll"><table class="kept"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${L.map(
@@ -1243,7 +1243,7 @@ function photoCard(cx) {
   const s = photoState(cx),
     live = cx === 'pf' && LV2.pf && LV2.pf.status === 'live';
   return `<div class="card stack" style="gap:.7rem"><div class="row" style="flex-wrap:nowrap;gap:1rem">${s.src ? `<img class="avatar" style="width:96px;height:96px;object-fit:cover" src="${esc(s.src)}" alt="Your photograph" width="96" height="96">` : `<div class="avatar" style="width:96px;height:96px;background:var(--brand-soft);color:var(--brand)" aria-hidden="true">📷</div>`}
-   <div><b>Your photograph</b><p class="small muted">A clear picture of your face, so visitors can see who they will speak with. It is resized in your browser and any location data is removed.${live ? ' A new photograph is shown to visitors once the Project Manager approves it.' : ''}</p></div></div>
+   <div><b>Your photograph</b><p class="small muted">A clear picture of your face, so visitors can see who they will speak with. It is resized in your browser and any location data is removed.${live ? ' A new photograph is shown to visitors once the Administrator approves it.' : ''}</p></div></div>
    ${s.pending ? '<div class="callout warn small" role="status">Your new photograph is waiting for approval. Visitors still see the previous one.</div>' : ''}${s.has && cx === 'jn' && !s.src ? '<p class="small" role="status">A photograph is saved.</p>' : ''}
    <div class="row"><label class="btn sm" for="photo-${cx}" style="cursor:pointer">${s.has ? 'Choose a different photograph' : 'Choose a photograph'}</label><input class="sr" type="file" id="photo-${cx}" accept="image/jpeg,image/png,image/webp" data-photo="${cx}">${s.has ? `<button type="button" class="btn sm quiet" data-act="photoRemove" data-cx="${cx}">Remove</button>` : ''}</div>${s.err ? `<span class="err" role="alert">${esc(s.err)}</span>` : ''}</div>`;
 }
@@ -1267,7 +1267,7 @@ document.addEventListener('change', async e => {
         pj = await api('/me/profile'); // refresh only the photograph, so anything typed but not yet saved is kept
       LV2.pf.photo = pj.photo;
       LV2.pf.photoUrl = ph.url;
-      LV2.pf.msg = j.pending ? 'Photograph saved. Waiting for the Project Manager to approve it.' : 'Photograph saved.';
+      LV2.pf.msg = j.pending ? 'Photograph saved. Waiting for the Administrator to approve it.' : 'Photograph saved.';
     }
   } catch (er) {
     S2.photoErr = er.message;

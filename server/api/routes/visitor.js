@@ -213,7 +213,7 @@ module.exports = function register(kit) {
     return { ticket: ticketView(c) };
   });
 
-  /* The survey. Which survey is active is an option the Project Manager sets (Admin > Options). Answers are checked against that survey's own questions
+  /* The survey. Which survey is active is an option the Administrator sets (Admin > Options). Answers are checked against that survey's own questions
      and choices; nothing identifies a booking, and the time is rounded to the week. */
   route('POST', '/api/survey', (req, b, ctx) => {
     limit('sv:' + ctx.ip, 10, 3600e3);
@@ -265,7 +265,7 @@ module.exports = function register(kit) {
     return { ok: true };
   });
 
-  /* ---------- offering to serve as an ombuds (public form) and the Project Manager's list ---------- */
+  /* ---------- offering to serve as an ombuds (public form) and the Administrator's list ---------- */
   route('POST', '/api/interest', (req, b, ctx) => {
     limit('int:' + ctx.ip, 5, 3600e3);
     const name = String(b.name || '').trim(),

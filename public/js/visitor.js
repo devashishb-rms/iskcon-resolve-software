@@ -781,7 +781,7 @@ ACT.openSurvey = a => {
   window.scrollTo(0, 0);
 };
 const PII_RX = /[\w.+-]+@[\w-]+\.[\w.-]+|(?:\+?\d[\d\s().-]{7,}\d)/;
-/* Which survey is shown: the ten-question one (always, in the demo), or, if the Project Manager has switched to the specification's surveys, the short one after the call or the three-week one. */
+/* Which survey is shown: the ten-question one (always, in the demo), or, if the Administrator has switched to the specification's surveys, the short one after the call or the three-week one. */
 const surveyKind = want => (LIVE && LV.survey === 'spec' ? (want === 'threeweek' ? 'threeweek' : 'endofcall') : 'ten');
 const surveyDef = k => (k === 'ten' ? SURVEY : (LV.surveys && LV.surveys[k]) || []);
 function pSurvey(want) {
@@ -1030,13 +1030,13 @@ function pServe() {
     ],
     [
       'We reply',
-      'Project Manager',
+      'Administrator',
       '',
-      'A Project Manager reads every message and answers by email. If it looks like a good fit, they send you a private invitation. If not, they will say so kindly.',
+      'An Administrator reads every message and answers by email. If it looks like a good fit, they send you a private invitation. If not, they will say so kindly.',
     ],
     [
       'Your private invitation',
-      'Project Manager',
+      'Administrator',
       '',
       'The invitation is a private link, made for you alone. It works for a limited time and only once you have finished. You do not need an account to open it.',
     ],
@@ -1049,9 +1049,9 @@ function pServe() {
     ],
     [
       'Review and approval',
-      'Project Manager',
+      'Administrator',
       '',
-      'The Project Manager reads what you wrote, and your photograph. They may send it back with a note to improve. Nothing is shown to visitors until they approve it.',
+      'The Administrator reads what you wrote, and your photograph. They may send it back with a note to improve. Nothing is shown to visitors until they approve it.',
     ],
     [
       'You go live',
@@ -1067,7 +1067,7 @@ function pServe() {
     ],
   ];
   const form = I.sent
-    ? `<div class="callout ok" role="status"><b class="t">Thank you</b>Your message has reached the Project Manager. If it looks like a good fit, they will write to you at the address you gave. If you do not hear from us, please look in your spam folder first.</div>`
+    ? `<div class="callout ok" role="status"><b class="t">Thank you</b>Your message has reached the Administrator. If it looks like a good fit, they will write to you at the address you gave. If you do not hear from us, please look in your spam folder first.</div>`
     : `<div class="card stack interestform" id="interest"><h2>Offer to serve</h2><p class="muted">Tell us a little about you. This is not the onboarding itself; it only lets us write to you.</p>
    <div class="fieldrow"><div class="field"><label for="int-n">Your name</label><input type="text" id="int-n" data-model="interest.name" value="${esc(I.name)}" autocomplete="name"></div><div class="field"><label for="int-e">Your email address</label><input type="email" id="int-e" data-model="interest.email" value="${esc(I.email)}" autocomplete="email" autocapitalize="none"></div></div>
    <fieldset class="fs"><legend class="legend">Languages you could help someone in</legend><div class="chips langchecks">${LG.map(([k, n]) => `<label class="choice langchoice"><input type="checkbox" data-act="intLang" value="${k}" ${I.langs.includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>
@@ -1221,7 +1221,7 @@ function pPrivacyPolicy() {
    <li><b>Cookies.</b> None for visitors. Ombuds and staff signing in use one essential cookie to stay signed in. We use no analytics, advertising or tracking tools.</li>
    <li><b>The video call.</b> We create a Google Meet link for your conversation. We do not record calls. Google handles the call under its own terms.</li>
    <li><b>After a conversation.</b> Your ombuds destroys their own notes when your matter closes. They record a few fixed-choice answers (no names and no free text) so that the service can report in numbers. Reports hide any figure below five.</li>
-   <li><b>If you offer to serve as an ombuds.</b> The form on the “Serve as Ombuds” page asks for your name, email address, languages, a rough location and an optional note, and only so that we can reply. They are seen by the Project Manager, and deleted once you are invited or declined, and in any case after 90 days. If you are invited, you then give your own details in the onboarding, which are kept for as long as you serve.</li>
+   <li><b>If you offer to serve as an ombuds.</b> The form on the “Serve as Ombuds” page asks for your name, email address, languages, a rough location and an optional note, and only so that we can reply. They are seen by the Administrator, and deleted once you are invited or declined, and in any case after 90 days. If you are invited, you then give your own details in the onboarding, which are kept for as long as you serve.</li>
   </ul></section>
  <section><h2>4. The one limit of confidentiality</h2><p>If a child or an adult at risk is in danger of serious harm, that has to go to the ISKCON Child Protection Office, which handles these matters and is separate from us. Your ombuds will tell you if that happens.</p></section>
  <section><h2>5. How long we keep things</h2>

@@ -88,9 +88,9 @@ async function test(name, fn) {
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   server.db
     .prepare(
-      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)"
+      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'admin','live','Administrator',?)"
     )
-    .run(D.hashPassword('project manager pass'), Date.now());
+    .run(D.hashPassword('administrator pass'), Date.now());
   const browser = await chromium.launch();
   const problems = [];
   const watch = p => {
@@ -363,12 +363,12 @@ async function test(name, fn) {
   /* ---------- onboarding, end to end ---------- */
   const admin = await newPage();
   let inviteLink = '';
-  await test('the Project Manager signs in and creates an invitation', async () => {
+  await test('the Administrator signs in and creates an invitation', async () => {
     await admin.goto(base + '#signin');
     await admin.fill('#si-email', 'pm@example.org');
-    await admin.fill('#si-pw', 'project manager pass');
+    await admin.fill('#si-pw', 'administrator pass');
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/#me/);
+    await admin.waitForURL(/#admin/);
     await admin.goto(base + '#admin');
     await admin.waitForSelector('text=Ombuds onboarding');
     await admin.click('#adt-invite');
@@ -387,7 +387,7 @@ async function test(name, fn) {
     );
   });
 
-  await test('Serve as Ombuds: the whole journey is shown, anyone can offer to serve, and the Project Manager invites from the list', async () => {
+  await test('Serve as Ombuds: the whole journey is shown, anyone can offer to serve, and the Administrator invites from the list', async () => {
     const v = await newPage();
     await v.goto(base + '#serve');
     await v.waitForSelector('.journey');
@@ -415,8 +415,8 @@ async function test(name, fn) {
     await v.waitForSelector('text=Please tick the box');
     await v.check('[data-act=intConsent]');
     await v.click('[data-act=sendInterest]');
-    await v.waitForSelector('text=Your message has reached the Project Manager');
-    // the Project Manager sees it and invites from it
+    await v.waitForSelector('text=Your message has reached the Administrator');
+    // the Administrator sees it and invites from it
     await admin.goto(base + '#admin');
     await admin.waitForSelector('text=Ombuds onboarding');
     await admin.click('#adt-interest');
@@ -480,7 +480,7 @@ async function test(name, fn) {
     }
   });
 
-  await test('Activity tab: the Project Manager sees what administrators did, and nothing about visitors', async () => {
+  await test('Activity tab: the Administrator sees what administrators did, and nothing about visitors', async () => {
     await admin.goto(base + '#admin');
     await admin.waitForSelector('text=Ombuds onboarding');
     await admin.click('#adt-audit');
@@ -488,6 +488,74 @@ async function test(name, fn) {
     const txt = await admin.locator('[role=tabpanel]').innerText();
     assert.ok(/Signed in/.test(txt) && /Invited/.test(txt) && /Opened the panel/.test(txt));
     assert.ok(!/anonymous-user|contact-\d/.test(txt), 'no visitor identifiers');
+  });
+
+  await test('Change password is a dialog opened from the header after sign-in: never on the page itself, for administrators or anyone else', async () => {
+    server.db
+      .prepare(
+        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm7','pm7@example.org',?,'admin','live','Administrator Seven',?)"
+      )
+      .run(D.hashPassword('administrator seven pass'), Date.now());
+    const a7 = await newPage();
+    await a7.goto(base + '#signin');
+    await a7.fill('#si-email', 'pm7@example.org');
+    await a7.fill('#si-pw', 'administrator seven pass');
+    await a7.click('button[type=submit]');
+    await a7.waitForURL(/#admin/);
+    await a7.waitForSelector('text=Ombuds onboarding');
+    assert.equal(await a7.locator('#pw-cur').count(), 0, 'no password form on the admin page');
+    for (const tab of ['review', 'interest', 'panel', 'invite', 'options']) {
+      await a7.click('#adt-' + tab);
+      assert.equal(await a7.locator('#pw-cur').count(), 0, 'not on the ' + tab + ' tab');
+    }
+    assert.equal(
+      await a7.evaluate(() => location.hash),
+      '#admin',
+      'administrators stay on the admin page; #me sends them back to it'
+    );
+    await a7.goto(base + '#me');
+    await a7.waitForURL(/#admin/);
+    await a7.click('[data-act=openPw]');
+    await a7.waitForSelector('#pw-cur');
+    await a7.fill('#pw-cur', 'not the password');
+    await a7.fill('#pw-new', 'a brand new passphrase');
+    await a7.click('[role=dialog] button[type=submit]');
+    await a7.waitForSelector('text=not right');
+    await a7.fill('#pw-cur', 'administrator seven pass');
+    await a7.fill('#pw-new', 'short');
+    await a7.click('[role=dialog] button[type=submit]');
+    await a7.waitForSelector('text=at least 10 characters');
+    await a7.fill('#pw-cur', 'administrator seven pass');
+    await a7.fill('#pw-new', 'a brand new passphrase');
+    await a7.click('[role=dialog] button[type=submit]');
+    await a7.waitForSelector('text=Password changed');
+    await a7.click('[role=dialog] [data-act=closeModal]');
+    assert.equal(await a7.locator('#pw-cur').count(), 0, 'closed again');
+    const r = await a7.evaluate(
+      async () =>
+        (
+          await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.7.7.7' },
+            body: JSON.stringify({ email: 'pm7@example.org', password: 'a brand new passphrase' }),
+          })
+        ).status
+    );
+    assert.equal(r, 200, 'the new password works');
+    // an ombuds sees no Account tab either, and has the same header button
+    server.db
+      .prepare(
+        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('ob7','ob7@example.org',?,'ombuds','live','Seven Ombuds',?)"
+      )
+      .run(D.hashPassword('seven ombuds password'), Date.now());
+    const o = await newPage();
+    await o.goto(base + '#signin');
+    await o.fill('#si-email', 'ob7@example.org');
+    await o.fill('#si-pw', 'seven ombuds password');
+    await o.click('button[type=submit]');
+    await o.waitForSelector('text=Welcome, Seven');
+    assert.equal(await o.locator('#tab-acct').count(), 0, 'no Account tab');
+    assert.equal(await o.locator('[data-act=openPw]').count(), 1);
   });
 
   await test('Options tab: the survey and mentor switches are listed; choices not built yet are shown but disabled', async () => {
@@ -560,7 +628,7 @@ async function test(name, fn) {
     await o.check('[data-act=avToggle][data-key="t:3"]');
     await o.click('[data-act=jnNext]');
     await o.waitForSelector('text=Create your account');
-    assert.ok((await o.locator('text=Held for the Project Manager only').count()) > 0);
+    assert.ok((await o.locator('text=Held for the Administrator only').count()) > 0);
     await o.click('[data-act=jnSubmit]');
     await o.waitForSelector('text=Password');
     await o.waitForSelector('text=tick all three acknowledgements'); // password and acknowledgements missing -> messages
@@ -577,7 +645,7 @@ async function test(name, fn) {
     );
   });
 
-  await test('the visitor panel does not show them yet; the PM sees the review with the legal name', async () => {
+  await test('the visitor panel does not show them yet; the Administrator sees the review with the legal name', async () => {
     const before = await (await fetch(base + 'api/panel')).json();
     assert.ok(!before.ombuds.some(x => x.name === 'Gopāla Dāsa'));
     await admin.goto(base + '#admin');
@@ -605,10 +673,10 @@ async function test(name, fn) {
     await o.click('#tab-prof');
     await o.waitForSelector('text=Preview: what a visitor reads');
     await o.setInputFiles('#photo-pf', { name: 'new.png', mimeType: 'image/png', buffer: pngBuffer() });
-    await o.waitForSelector('text=Photograph saved. Waiting for the Project Manager');
+    await o.waitForSelector('text=Photograph saved. Waiting for the Administrator');
     await o.fill('#f-pf-bio', 'A newer introduction, long enough to pass, and written in my own words.');
     await o.click('[data-act=pfSave]');
-    await o.waitForSelector('text=Waiting for the Project Manager').catch(async e => {
+    await o.waitForSelector('text=Waiting for the Administrator').catch(async e => {
       throw new Error(
         e.message.split('\n')[0] +
           ' | bar: ' +
@@ -876,9 +944,9 @@ async function test(name, fn) {
     sx.api.settings.set('mentor_tiers', 'on');
     sx.db
       .prepare(
-        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm9','pm9@example.org',?,'pm','live','Project Manager',?)"
+        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm9','pm9@example.org',?,'admin','live','Administrator',?)"
       )
-      .run(D.hashPassword('project manager pass'), Date.now());
+      .run(D.hashPassword('administrator pass'), Date.now());
     sx.db
       .prepare("UPDATE staff SET email='o1@example.org', pass=? WHERE id='o1'")
       .run(D.hashPassword('mentor pass phrase'));
@@ -890,11 +958,11 @@ async function test(name, fn) {
       await pg.fill('#si-email', email);
       await pg.fill('#si-pw', pw);
       await pg.click('button[type=submit]');
-      await pg.waitForURL(/#me/);
-      await pg.waitForSelector('text=Welcome');
+      await pg.waitForURL(/#(me|admin)/);
+      await pg.locator('text=Welcome').or(pg.locator('text=Ombuds onboarding')).first().waitFor();
     };
     try {
-      await signIn(pa, 'pm9@example.org', 'project manager pass');
+      await signIn(pa, 'pm9@example.org', 'administrator pass');
       await pa.goto(bx + '#admin');
       await pa.waitForSelector('text=Ombuds onboarding');
       // who can see what, and the quarterly review

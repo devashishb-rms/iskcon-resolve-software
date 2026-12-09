@@ -182,7 +182,7 @@ function publish(pairs) {
 }
 
 /* ---------- Access model (spec 1.2, 4.6) ---------- */
-const ROLES = ['Director', 'Project Manager', 'Developer', 'Ombuds', 'Mentor', 'concerns@ holder'];
+const ROLES = ['Director', 'Administrator', 'Developer', 'Ombuds', 'Mentor', 'concerns@ holder'];
 const ACTIONS = [
   {
     id: 'read_conv',
@@ -223,20 +223,20 @@ const ACTIONS = [
   {
     id: 'funnel',
     label: 'Open the funnel review',
-    allow: ['Project Manager'],
-    deny: 'Project Manager only. Counts, no individuals.',
+    allow: ['Administrator'],
+    deny: 'Administrator only. Counts, no individuals.',
   },
   {
     id: 'ops_drive',
     label: 'Open the Operations drive',
-    allow: ['Director', 'Project Manager'],
-    deny: 'Director and one named administrator. The prototype assumes that is the Project Manager.',
+    allow: ['Director', 'Administrator'],
+    deny: 'Director and one named administrator. The prototype assumes that is the Administrator.',
   },
   {
     id: 'schedule_inbox',
     label: 'Work the schedule@ inbox',
-    allow: ['Project Manager'],
-    deny: 'Project Manager only. They see availability but never join a conversation.',
+    allow: ['Administrator'],
+    deny: 'Administrator only. They see availability but never join a conversation.',
   },
   {
     id: 'concerns_inbox',
@@ -247,26 +247,26 @@ const ACTIONS = [
   {
     id: 'profiles',
     label: 'Edit panel profiles (the spreadsheet)',
-    allow: ['Project Manager'],
-    deny: 'The Project Manager owns profile content. The Developer builds the site from it.',
+    allow: ['Administrator'],
+    deny: 'The Administrator owns profile content. The Developer builds the site from it.',
   },
   {
     id: 'approve_profile',
     label: 'Approve what an ombuds submits about themselves',
-    allow: ['Project Manager'],
-    deny: 'Project Manager only. Ombuds propose; they do not publish their own profile.',
+    allow: ['Administrator'],
+    deny: 'Administrator only. Ombuds propose; they do not publish their own profile.',
   },
   {
     id: 'legal_name',
     label: 'See an ombuds’s legal name',
-    allow: ['Director', 'Project Manager'],
-    deny: 'Director and Project Manager only. It never reaches the visitor site, other ombuds, mentors or developers.',
+    allow: ['Director', 'Administrator'],
+    deny: 'Director and Administrator only. It never reaches the visitor site, other ombuds, mentors or developers.',
   },
   {
     id: 'own_avail',
     label: 'Change own availability and details (self-service)',
     allow: ['Ombuds', 'Mentor'],
-    deny: 'Only the person themselves, and the Project Manager on their behalf.',
+    deny: 'Only the person themselves, and the Administrator on their behalf.',
   },
   {
     id: 'recording',
@@ -304,7 +304,7 @@ function diagram() {
 }
 function sStart() {
   const hits = scanKeys();
-  return `<div><h1>Behind the scenes</h1><p class="muted">The other half of the system: what the ombuds, mentors, Project Manager and Director see, what is stored, and the controls that keep it honest. Everything is fictional sample data held in this page only.</p></div>
+  return `<div><h1>Behind the scenes</h1><p class="muted">The other half of the system: what the ombuds, mentors, Administrator and Director see, what is stored, and the controls that keep it honest. Everything is fictional sample data held in this page only.</p></div>
   <div class="card"><h2>A five-minute demo path</h2><ol style="margin:.4rem 0 0;padding-left:1.2rem;display:grid;gap:.4rem">
    <li>On the visitor site, choose <a href="#book">Talk to someone</a>, use “Help me narrow it down”, and book an hour. There is no name, email or phone field. You get a private ticket link instead. Open the Privacy inspector to watch the counters and the network count stay put.</li>
    <li>Open the <a href="#staff-ombuds">Ombuds workspace</a>. Your booking is there as <b>contact-M</b> and <b>anonymous-user-N</b>. Close the matter in four short steps, using fixed choices only.</li>
@@ -365,7 +365,7 @@ function sStart() {
        'What was said in any conversation',
      ],
      [
-       'Project Manager',
+       'Administrator',
        'Workspace setup, panel profiles, onboarding, the monthly rhythm, all site copy',
        'What was said in any conversation',
      ],
@@ -925,7 +925,7 @@ function sFunnel() {
   const langTot = Object.keys(LANGS).reduce((a, l) => a + g('q_lang_' + l), 0),
     panelTot = OMBUDS.length;
   const gTot = g('q_gen_m') + g('q_gen_f') + g('q_gen_np');
-  return `<div><h1>Funnel review</h1><p class="muted">For the Project Manager. Weekly at launch, then monthly. Counts only. Live counters from this session are included.</p></div>
+  return `<div><h1>Funnel review</h1><p class="muted">For the Administrator. Weekly at launch, then monthly. Counts only. Live counters from this session are included.</p></div>
   <div class="card"><h2>Arrival to booking, stage by stage</h2><div class="bars">${st.map(([l, k], i) => bar(l, g(k), g('s_arrive'), '', `${g(k)}${i ? ` · ${pct(g(k), g(st[i - 1][1]))}%` : ''}`)).join('')}</div><p class="small muted" style="margin-top:.5rem">Percentages are stage-to-stage. The page records no session, so there is no way to look at an individual’s path.</p></div>
   <div class="card"><h2>Which door, and did it convert?</h2><div class="grid g2"><div>${bar('See everyone', g('conv_browse'), g('door_browse'), 'ok', `${pct(g('conv_browse'), g('door_browse'))}%`)}<p class="small muted">${g('door_browse')} chose it · ${g('conv_browse')} booked</p></div><div>${bar('Help me narrow it down', g('conv_narrow'), g('door_narrow'), 'ok', `${pct(g('conv_narrow'), g('door_narrow'))}%`)}<p class="small muted">${g('door_narrow')} chose it · ${g('conv_narrow')} booked</p></div></div><p class="small" style="margin-top:.5rem">At six months the Director uses this to decide whether the guided questionnaire earns its place. The prototype shows both rates and makes no recommendation.</p></div>
   <div class="grid g2"><div class="card"><h2>Connection check</h2><div class="bars">${bar('No connection', g('conn_none'), g('conn_none') + g('conn_some') + g('conn_rather'))}${bar('Some connection', g('conn_some'), g('conn_none') + g('conn_some') + g('conn_rather'), 'warn')}${bar('Would rather not say', g('conn_rather'), g('conn_none') + g('conn_some') + g('conn_rather'))}</div><p class="small muted" style="margin-top:.5rem">Of those who said “some”, ${g('conn_changed')} chose a different person. What the connection was is never recorded.</p></div>
@@ -1090,7 +1090,7 @@ function sAccess() {
     ['AI meeting assistants', 'Blocked by policy'],
     ['“Anyone with the link” sharing', 'Off at domain level'],
     ['Personal drive for work files', 'Disabled'],
-    ['Two-step sign-in', 'Required (security keys for Director and PM)'],
+    ['Two-step sign-in', 'Required (security keys for Director and Administrator)'],
     ['External sharing of Operations drive', 'Blocked'],
   ]
     .map(r => `<tr><td>${r[0]}</td><td><span class="chip ok">${r[1]}</span></td></tr>`)
@@ -1414,7 +1414,7 @@ function sBuild() {
     ],
     [
       'Who is the “one named administrator”?',
-      'The Operations drive is open to the Director and one named administrator, which the specification does not name. The prototype assumes the Project Manager.',
+      'The Operations drive is open to the Director and one named administrator, which the specification does not name. The prototype assumes the Administrator.',
     ],
     [
       'Fields the new documents do not mention',
@@ -1425,7 +1425,7 @@ function sBuild() {
   <div class="card"><h2>Release gate: consent copy is version-locked across five languages</h2><p class="small muted">The promise, its one limit, the trainee consent and the anonymity guidance are flagged as a group. A release is impossible if any of the five is stale, otherwise some visitors would consent to a different statement from others.</p>
    <div class="scroll" style="margin-top:.6rem"><table class="t"><thead><tr><th>Language</th><th>Language owner</th><th class="num">Consent group version</th><th>Status</th><th></th></tr></thead><tbody>${UI_LANGS.map(([k, n]) => `<tr><td>${n}</td><td>${owners[k]}</td><td class="num">v${rel.ver[k]}</td><td><span class="chip ${rel.ver[k] === cur ? 'ok' : 'bad'}">${rel.ver[k] === cur ? 'current' : 'stale'}</span></td><td>${k === 'en' ? '<button class="btn sm" data-act="editEn">Change one word in the English</button>' : rel.ver[k] !== cur ? `<button class="btn sm" data-act="retr" data-l="${k}">Mark re-translated</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:.7rem"><button class="btn primary" data-act="release" ${stale.length ? 'disabled' : ''}>Release</button>${stale.length ? `<span class="chip bad">Blocked: ${stale.length} translation${stale.length > 1 ? 's' : ''} stale</span>` : '<span class="chip ok">All five in step</span>'}</div>${rel.done ? `<div class="callout ok" style="margin-top:.7rem"><b class="t">Released</b>Consent group v${rel.done} is live in all five languages.</div>` : ''}</div>
-  <div class="card"><h2>Build sequence</h2><p class="small muted">The Project Manager starts first. Roughly three weeks of governance decisions and profile gathering gate everything the Developer does.</p><div class="gantt" style="margin-top:.6rem"><div class="hh">When</div><div class="hh">Project Manager</div><div class="hh">Developer</div>${plan.map(r => `<div><b>${r[0]}</b></div><div>${r[1]}</div><div>${r[2]}</div>`).join('')}</div></div>
+  <div class="card"><h2>Build sequence</h2><p class="small muted">The Administrator starts first. Roughly three weeks of governance decisions and profile gathering gate everything the Developer does.</p><div class="gantt" style="margin-top:.6rem"><div class="hh">When</div><div class="hh">Administrator</div><div class="hh">Developer</div>${plan.map(r => `<div><b>${r[0]}</b></div><div>${r[1]}</div><div>${r[2]}</div>`).join('')}</div></div>
   <div class="grid g2"><div class="card"><h2>Languages and scripts</h2><p class="small">English, Hindi, Bengali, Spanish, Russian. Four writing systems: Latin, Devanāgarī, Bengali, Cyrillic. Five static builds, language in the URL path, every string externalised from the first commit, Noto families for body text, 15% allowance for Russian expansion, dates and month names localised, five sets of email templates.</p><p class="small muted" style="margin-top:.5rem">Prototype: one page with a language switch, system fonts, and headline strings only.</p></div>
    <div class="card"><h2>Handover</h2><ul class="small" style="padding-left:1.1rem;margin:0"><li>Every recurring process documented well enough to pick up cold, especially the spreadsheet-to-website step and the dashboard setup.</li><li>A readme and handover document for the codebase, for a volunteer who is not you.</li><li>A named successor for each role, who has run the monthly routine at least once a quarter.</li><li>All credentials and access transferred on a checklist, the same day.</li></ul></div></div>
   <div class="card"><h2>Places the specification disagrees with itself</h2><p class="small muted">Found while building the prototype. Each needs a decision before the real build.</p><ol style="margin:.5rem 0 0;padding-left:1.2rem;display:grid;gap:.6rem">${qs.map(([h, b]) => `<li><b>${h}.</b> ${b}</li>`).join('')}</ol></div>
@@ -1436,11 +1436,11 @@ function sBuild() {
     ],
     [
       'Who holds legal names, and for how long?',
-      'The prototype shows them to the Project Manager and Director only, and never to the visitor site. The real build needs a retention rule and a place to keep them that is separate from the public profile data.',
+      'The prototype shows them to the Administrator and Director only, and never to the visitor site. The real build needs a retention rule and a place to keep them that is separate from the public profile data.',
     ],
     [
       'Does every profile change need approval?',
-      'The prototype sends visible changes to the Project Manager and applies availability and the monthly limit at once. The alternative is to publish edits straight away and review afterwards.',
+      'The prototype sends visible changes to the Administrator and applies availability and the monthly limit at once. The alternative is to publish edits straight away and review afterwards.',
     ],
     [
       'How does the private link prove who is opening it?',

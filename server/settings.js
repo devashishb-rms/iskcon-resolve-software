@@ -1,5 +1,5 @@
 'use strict';
-/* Organisation-wide options that the Project Manager can switch, kept in one small table.
+/* Organisation-wide options that the Administrator can switch, kept in one small table.
    Each option lists its values; a value marked available:false is shown but cannot be chosen until that feature is built.
    Add a new option here and it appears in the Options tab with no other change. */
 const DEFS = {
@@ -26,7 +26,7 @@ const DEFS = {
     def: 'off',
     values: {
       off: {
-        label: 'Off: ombuds, Project Manager and Director only',
+        label: 'Off: ombuds, Administrator and Director only',
         help: 'The service behaves exactly as it does today.',
         available: true,
       },

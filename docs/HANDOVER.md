@@ -9,8 +9,8 @@ A website where a devotee books a private video conversation with a trained, neu
 the system must not be able to tell who anyone is, or what was said. If you change anything, protect that first.
 
 - **Visitor:** picks language, region, man or woman (matched in their own browser), optionally a rough kind of concern (ranks only, never filters), then a person and a time. Gets a private **ticket link** (the only key to their booking). Optionally gives any name and an email to receive emails.
-- **Ombuds:** invited by the Project Manager, fills in their own profile and weekly availability, sees their bookings as numbers (never names).
-- **Project Manager / Director:** invite, review and approve profiles, pause people, see coverage, switch options.
+- **Ombuds:** invited by the Administrator, fills in their own profile and weekly availability, sees their bookings as numbers (never names).
+- **Administrator / Director:** invite, review and approve profiles, pause people, see coverage, switch options.
 
 ## 2. How it is built
 Node 22 and SQLite (the `node:sqlite` module that ships with Node: nothing to compile, **no npm dependencies at runtime**). One process serves the static site and a small JSON API. nginx in front terminates HTTPS.
@@ -51,7 +51,7 @@ Run `npm run test:api` and `npm run test:live` after any change near these. **`n
 node -v                      # needs 22.13 or newer
 npm install                  # only for the tests (Playwright, axe-core); the server needs nothing
 npm start                    # http://localhost:8080, database at ./data/resolve.db (created on first run, with 12 sample ombuds)
-node scripts/create-user.js you@example.org pm "Project Manager"   # prints a one-time password
+node scripts/create-user.js you@example.org pm "Administrator"   # prints a one-time password
 npm run test:scripts && npm run test:api && npm run test:live && npm test && npm run test:a11y   # all must pass (test:scripts catches two script files defining the same name)
 npm run test:perf            # page-load measurement under throttled network and CPU
 ```
@@ -76,7 +76,7 @@ Amazon Linux 2023 on a t3.micro in `ap-southeast-2`; address `https://13-211-69-
 ## 6. Routine work
 | When | What |
 |---|---|
-| New ombuds | Project Manager: **Admin > Invite**. Copy the private link (or tick "email it" once mail is set up). They fill in their own details; you approve under **Review** |
+| New ombuds | Administrator: **Admin > Invite**. Copy the private link (or tick "email it" once mail is set up). They fill in their own details; you approve under **Review** |
 | Someone leaves | **Admin > The panel > Pause** first (the profile disappears from every list; existing bookings keep their ombuds). Confirm private notes destroyed. Then close their access (backlog: a proper close-account step) |
 | Forgotten password | There is no email reset, by design. Run `scripts/create-user.js <email> <role> "<name>" [id]` on the server: it issues a new one-time password |
 | Weekly at launch, then monthly | Look at the funnel and capacity (the live reports are on the backlog; for now the counters table) |

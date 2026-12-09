@@ -18,9 +18,9 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   server.db
     .prepare(
-      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)"
+      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'admin','live','Administrator',?)"
     )
-    .run(D.hashPassword('project manager pass'), Date.now());
+    .run(D.hashPassword('administrator pass'), Date.now());
   const browser = await chromium.launch();
   let total = 0;
   const seen = new Map();
@@ -115,9 +115,9 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
     // staff
     await p.goto(base + '#signin');
     await p.fill('#si-email', 'pm@example.org');
-    await p.fill('#si-pw', 'project manager pass');
+    await p.fill('#si-pw', 'administrator pass');
     await p.click('button[type=submit]');
-    await p.waitForURL(/#me/);
+    await p.waitForURL(/#admin/);
     await p.goto(base + '#admin');
     await p.waitForSelector('text=Ombuds onboarding');
     await scan(tag('admin: review'), p);
@@ -210,7 +210,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
     await q.click('[data-act=recClose]');
     await q.click('summary:has-text("1. Leadership and governance")');
     await scan(tag('workspace: closing form'), q);
-    for (const t of ['sched', 'prof', 'acct']) {
+    for (const t of ['sched', 'prof']) {
       await q.click('#tab-' + t);
       await q.waitForTimeout(200);
       await scan(tag('workspace: ' + t), q);

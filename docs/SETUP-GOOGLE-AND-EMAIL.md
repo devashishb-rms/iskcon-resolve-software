@@ -30,7 +30,7 @@ Notes: a normal Gmail account can send about 500 emails a day, plenty at this sc
 6. On the server you will set: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`.
 Result: every booking gets a fresh Meet room that anyone with the link can enter without being let in (no one has to be signed in as the organisation). No calendar event is created, so Google is not told when conversations happen. If Google ever fails, the booking falls back to a private Jitsi link, so booking never breaks.
 
-## C. "Continue with Google" for ombuds and the Project Manager
+## C. "Continue with Google" for ombuds and the Administrator
 1. In the same Cloud project: **Credentials > Create credentials > OAuth client ID**, type **Web application**.
 2. **Authorised redirect URI:** `https://13-211-69-125.sslip.io/api/auth/google/callback`
    (If Google refuses an `sslip.io` address, we need a real domain name; tell me and I will switch the setting. It is one line.)

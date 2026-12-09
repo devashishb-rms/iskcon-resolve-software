@@ -1,5 +1,5 @@
 /* ===== Live mode: the three reports, in the admin panel (Reports tab) =====
-   Capacity (the Director), funnel (the Project Manager), annual (for the GBC). Counts only. Any annual figure below five is shown as "fewer than five". */
+   Capacity (the Director), funnel (the Administrator), annual (for the GBC). Counts only. Any annual figure below five is shown as "fewer than five". */
 const RP = { which: 'capacity', year: null, data: {}, loading: false, err: '' };
 async function rpLoad() {
   RP.loading = true;
@@ -70,7 +70,7 @@ function rpCapacity(c) {
 
 function rpFunnel(f) {
   const mx = Math.max(1, ...f.stages.map(s => s.n));
-  return `<div class="stack-lg"><p class="muted">For the Project Manager: weekly at launch, then monthly. Counts only. ${esc(f.note)}</p>
+  return `<div class="stack-lg"><p class="muted">For the Administrator: weekly at launch, then monthly. Counts only. ${esc(f.note)}</p>
    <section class="card"><h3>Arrival to booking</h3>${f.stages.map(s => barRow(s.label, s.n, mx, '', s.n + (s.ofPrevious != null ? ' (' + s.ofPrevious + '% of the step before)' : ''))).join('')}<p class="small muted" style="margin-top:.4rem">Cancelled: ${f.cancelled} · chose "Choose someone for me": ${f.assigned}</p></section>
    <div class="grid g2"><section class="card"><h3>Which door, and whether it ended in a booking</h3>${f.doors.map(d => `<p>${d.door === 'browse' ? 'See everyone' : 'Help me narrow it down'}: ${d.chosen} chose it, ${d.booked} booked${d.rate != null ? ` (${d.rate}%)` : ''}</p>`).join('')}<p class="small muted">This settles the six-month decision on whether the guided questions earn their place.</p></section>
     <section class="card"><h3>Connection check</h3>${f.connection.length ? f.connection.map(([k, v]) => `<p>${esc(k)}: ${v}</p>`).join('') : '<p class="muted">Nothing yet.</p>'}</section></div>

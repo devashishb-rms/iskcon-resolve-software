@@ -1,7 +1,7 @@
 /* ===== Ombuds onboarding: the admin panel (Behind the scenes) and the self-service screen (#me, built for a phone) =====
    Rule of thumb used throughout:
    - Availability, the monthly limit and taking a break take effect at once. They are the ombuds's own time.
-   - Anything a visitor reads, or that decides who sees the profile, goes to the Project Manager for approval first.
+   - Anything a visitor reads, or that decides who sees the profile, goes to the Administrator for approval first.
    - The legal name is held for verification only. It is never part of the public profile and no visitor page reads it. */
 const fm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const winText = w => fm(w[0]) + '–' + (w[1] === 1440 ? '24:00' : fm(w[1]));
@@ -185,7 +185,7 @@ function sOnboard() {
   ];
   const m = S.onb.msg;
   return `<div><h1>Ombuds onboarding</h1><p class="muted">Invite a new ombuds, review what people send in, and see who the panel covers. People fill in their own details on their phone; you approve what visitors will read.</p></div>
-  <div class="row"><span class="chip brand">Tier: Project Manager</span><span class="chip ok">${n('live')} live</span><span class="chip warn">${n('invited')} invited</span><span class="chip ${queue.length ? 'brand' : ''}">${queue.length} waiting for approval</span><span class="chip">${n('paused')} on a break</span></div>
+  <div class="row"><span class="chip brand">Tier: Administrator</span><span class="chip ok">${n('live')} live</span><span class="chip warn">${n('invited')} invited</span><span class="chip ${queue.length ? 'brand' : ''}">${queue.length} waiting for approval</span><span class="chip">${n('paused')} on a break</span></div>
   <div class="card stack"><h2>Invite a new ombuds</h2>
    <p class="small muted">The invitation is an email with a private link. The person fills in everything else themselves. You never type their details for them, unless you choose to.</p>
    <div class="fieldrow"><div class="field"><label for="invn">Their name (for the email greeting)</label><input type="text" id="invn" data-model="onb.inv.name" value="${esc(S.onb.inv.name)}" autocomplete="off"></div>
@@ -376,11 +376,11 @@ function meView() {
           `<option value="${p.id}" ${p.id === o.id ? 'selected' : ''}>${esc(p.name || p.invitedAs || p.id)} (${statusChip(p)[1].toLowerCase()})</option>`
       )
       .join('')}</select></div>
-    <label class="choice" style="align-self:end"><input type="checkbox" data-model="me.asAdmin" data-rerender ${S.me.asAdmin ? 'checked' : ''}><span>I am the Project Manager, editing for them</span></label></div></div></details>
-   <header class="mehead"><div class="avatar" style="background:${o.col}" aria-hidden="true">${esc(initial(o) || '+')}</div><div><h1>${esc(o.name || 'Welcome')}</h1><span class="chip ${c}">${l}</span>${S.me.asAdmin ? ' <span class="chip warn">Editing as Project Manager</span>' : ''}</div></header>
-   ${o.status === 'invited' && !o.sentBack ? `<div class="callout"><b class="t">Welcome${o.invitedAs ? ', ' + esc(o.invitedAs) : ''}</b>Two short steps. Fill in <b>My details</b>, then say when you are free under <b>Availability</b>. Nothing is shown to visitors until the Project Manager approves it.</div>` : ''}
+    <label class="choice" style="align-self:end"><input type="checkbox" data-model="me.asAdmin" data-rerender ${S.me.asAdmin ? 'checked' : ''}><span>I am the Administrator, editing for them</span></label></div></div></details>
+   <header class="mehead"><div class="avatar" style="background:${o.col}" aria-hidden="true">${esc(initial(o) || '+')}</div><div><h1>${esc(o.name || 'Welcome')}</h1><span class="chip ${c}">${l}</span>${S.me.asAdmin ? ' <span class="chip warn">Editing as Administrator</span>' : ''}</div></header>
+   ${o.status === 'invited' && !o.sentBack ? `<div class="callout"><b class="t">Welcome${o.invitedAs ? ', ' + esc(o.invitedAs) : ''}</b>Two short steps. Fill in <b>My details</b>, then say when you are free under <b>Availability</b>. Nothing is shown to visitors until the Administrator approves it.</div>` : ''}
    ${o.sentBack ? `<div class="callout warn" role="status"><b class="t">Sent back</b>${esc(o.sentBack)}. Your answers are still here; change what you need and send again.</div>` : ''}
-   ${o.pending && !S.me.asAdmin ? `<div class="callout warn" role="status"><b class="t">Waiting for approval</b>${o.status === 'live' ? 'Visitors still see your approved profile. Your changes go live once the Project Manager approves them.' : 'You will be told when you are live.'}</div>` : ''}
+   ${o.pending && !S.me.asAdmin ? `<div class="callout warn" role="status"><b class="t">Waiting for approval</b>${o.status === 'live' ? 'Visitors still see your approved profile. Your changes go live once the Administrator approves them.' : 'You will be told when you are live.'}</div>` : ''}
    <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="meTab" data-t="${k}">${t}</button>`).join('')}</div>
    ${S.me.msg ? `<div class="callout ok" role="status">${esc(S.me.msg)}</div>` : ''}
    ${tab === 'avail' ? meAvail(o) : tab === 'details' ? meDetails(o, f) : mePreview(o, f)}</div>`;
@@ -667,7 +667,7 @@ function meDetails(o, f) {
    ${own && own.length ? `<div class="callout bad" role="alert"><b class="t">Please add</b>${own.map(esc).join('; ')}.</div>` : ''}
    <fieldset class="card stack"><legend class="legend">Who you are</legend>
     <div class="field"><label for="f-name">Your name as devotees know you (diksha name)</label><input type="text" id="f-name" data-model="me.form.name" value="${esc(f.name)}" autocomplete="off"><span class="small muted">Shown to visitors.</span></div>
-    <div class="field"><label for="f-legal">Your legal name</label><input type="text" id="f-legal" data-model="me.form.legal" value="${esc(f.legal)}" autocomplete="off"><span class="small muted"><b>Never shown to visitors.</b> Seen only by the Project Manager and Director, to confirm who you are.</span></div>
+    <div class="field"><label for="f-legal">Your legal name</label><input type="text" id="f-legal" data-model="me.form.legal" value="${esc(f.legal)}" autocomplete="off"><span class="small muted"><b>Never shown to visitors.</b> Seen only by the Administrator and Director, to confirm who you are.</span></div>
     <fieldset class="nofs"><legend class="legend small">Are you a man or a woman?</legend><div class="choices2">${[
       ['m', 'A man'],
       ['f', 'A woman'],
@@ -726,7 +726,7 @@ function meDetails(o, f) {
       )
       .join(
         ''
-      )}<span class="small muted">Off by default: some visitors prefer someone who is not known in their community. The Project Manager always sees them.</span></div></fieldset>
+      )}<span class="small muted">Off by default: some visitors prefer someone who is not known in their community. The Administrator always sees them.</span></div></fieldset>
    <fieldset class="card stack"><legend class="legend">Who you will not see matters from</legend>
     <div><b class="small">Regions (your own is always included)</b>${pickRow(
       'exR',
@@ -737,7 +737,7 @@ function meDetails(o, f) {
     <div class="field"><label for="f-limit">Most conversations you can take in a month</label><select id="f-limit" data-limit="${o.id}">${[1, 2, 3, 4, 5, 6, 8].map(n => `<option value="${n}" ${+o.limit === n ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="small muted">This takes effect straight away.</span></div></fieldset>
    <fieldset class="card stack"><legend class="legend">A short introduction</legend>
     <div class="field"><label for="f-bio" class="small">In your own words, in your own language. It is shown as you write it and never machine-translated.</label><textarea id="f-bio" rows="5" maxlength="500" data-model="me.form.bio">${esc(f.bio)}</textarea><span class="small muted">40 to 500 characters.</span></div></fieldset>
-   <div class="stack">${S.me.asAdmin ? '<p class="small muted">As Project Manager, saving applies at once.</p>' : '<p class="small muted">Visitors see your changes once the Project Manager approves them. Availability and your monthly limit do not need approval.</p>'}
+   <div class="stack">${S.me.asAdmin ? '<p class="small muted">As Administrator, saving applies at once.</p>' : '<p class="small muted">Visitors see your changes once the Administrator approves them. Availability and your monthly limit do not need approval.</p>'}
     <div class="row"><button class="btn primary" data-act="meSubmit">${S.me.asAdmin ? 'Save' : o.status === 'live' ? 'Send my changes for approval' : 'Send for approval'}</button><button class="btn quiet" data-act="meDiscard">Discard my edits</button></div>
     ${miss.length ? `<p class="small muted">Still to fill in: ${miss.map(esc).join('; ')}.</p>` : ''}</div></div>`;
 }
@@ -766,7 +766,7 @@ ACT.meSubmit = () => {
     o.draft = null;
     o.sentBack = null;
     if (o.status === 'invited') o.status = 'review';
-    S.me.msg = 'Sent. The Project Manager will look at it. You will hear back.';
+    S.me.msg = 'Sent. The Administrator will look at it. You will hear back.';
   }
   render();
   window.scrollTo(0, 0);
@@ -788,7 +788,7 @@ function mePreview(o, f) {
    <div class="previewcard">${profileCard(t, false)}</div>
    <div class="card stack"><h3>Who sees what</h3><div class="scroll"><table class="t"><tbody>
     <tr><td><b>Visitors</b></td><td>Your name, languages, region, introduction, skills, background, experience, and the notices about regions and subjects${f.show.seva || f.show.temple || f.show.city ? ', plus what you chose to show' : ''}.</td></tr>
-    <tr><td><b>Project Manager and Director</b></td><td>All of the above, and your legal name, role, temple and city.</td></tr>
+    <tr><td><b>Administrator and Director</b></td><td>All of the above, and your legal name, role, temple and city.</td></tr>
     <tr><td><b>Nobody else</b></td><td>Other ombuds, mentors and developers do not see your legal name.</td></tr></tbody></table></div></div>
    <div class="card stack"><h3>When you will be shown</h3>${t.langs.length && t.reg ? `<p>To a visitor who asks for <b>${t.langs.map(l => LANGS[l]).join(', ')}</b>, from anywhere except <b>${t.exR.map(r => REG[r].label).join('; ')}</b>${f.g ? `, who wants ${f.g === 'm' ? 'a man' : 'a woman'} or has no preference` : ''}.</p>` : '<p class="muted">Add a language and a region and this will fill in.</p>'}</div></div>`;
 }

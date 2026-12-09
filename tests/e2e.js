@@ -659,7 +659,7 @@ const hash = (page, h) =>
 
   await test('permissions: nobody, including the Director, can read a conversation or use an override', async () => {
     await hash(page, 'staff-access');
-    for (const role of ['Director', 'Project Manager', 'Developer', 'Ombuds', 'Mentor', 'concerns@ holder'])
+    for (const role of ['Director', 'Administrator', 'Developer', 'Ombuds', 'Mentor', 'concerns@ holder'])
       for (const act of ['read_conv', 'case_content', 'override', 'recording'])
         assert.strictEqual(
           await page.evaluate(([r, a]) => tryAccess(r, a).ok, [role, act]),
@@ -827,7 +827,7 @@ const hash = (page, h) =>
     await page.click('[data-act=reset]');
   });
 
-  await test('only the Director and Project Manager may see legal names; only the Project Manager approves', async () => {
+  await test('only the Director and Administrator may see legal names; only the Administrator approves', async () => {
     const r = await page.evaluate(() =>
       ROLES.map(x => [
         x,
@@ -838,7 +838,7 @@ const hash = (page, h) =>
     );
     const by = Object.fromEntries(r.map(x => [x[0], x.slice(1)]));
     assert.deepStrictEqual(by['Director'], [true, false, false]);
-    assert.deepStrictEqual(by['Project Manager'], [true, true, false]);
+    assert.deepStrictEqual(by['Administrator'], [true, true, false]);
     assert.deepStrictEqual(by['Ombuds'], [false, false, true]);
     assert.deepStrictEqual(by['Developer'], [false, false, false]);
     assert.deepStrictEqual(by['Mentor'].slice(0, 2), [false, false]);
@@ -932,7 +932,7 @@ const hash = (page, h) =>
     assert.strictEqual(await page.evaluate(id => findOm(id).tpl[1].length, newId), 1);
   });
 
-  await test('the Project Manager approves; the person goes live and matching picks them up', async () => {
+  await test('the Administrator approves; the person goes live and matching picks them up', async () => {
     const before = await page.evaluate(() => matchList({ lang: 'pt', region: 'inE', gender: 'np' }).length);
     await hash(page, 'staff-onboard');
     assert.match(await page.locator('[data-review]').innerText(), /Tara Testing/);

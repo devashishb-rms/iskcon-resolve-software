@@ -1,6 +1,6 @@
 # ISKCON Resolve
 
-> **This repository now contains the working version** of the service: Node 22 + SQLite, anonymous booking, ombuds onboarding, optional email, and the Project Manager's admin panel. **Start with [`docs/HANDOVER.md`](docs/HANDOVER.md)**; current status and what is next are in [`docs/STATUS-AND-BACKLOG.md`](docs/STATUS-AND-BACKLOG.md). Quick start: `npm start` (needs Node 22.13+), then open http://localhost:8080.
+> **This repository now contains the working version** of the service: Node 22 + SQLite, anonymous booking, ombuds onboarding, optional email, and the Administrator's admin panel. **Start with [`docs/HANDOVER.md`](docs/HANDOVER.md)**; current status and what is next are in [`docs/STATUS-AND-BACKLOG.md`](docs/STATUS-AND-BACKLOG.md). Quick start: `npm start` (needs Node 22.13+), then open http://localhost:8080.
 >
 > The rest of this README describes the original **front-end-only prototype**, which still runs: add `?demo` to the address, or serve `public/` from any static host. Where it says "no backend" or "no database", it is talking about that demo mode.
 
@@ -31,7 +31,7 @@ Sections below that mention email, a confirmation email or a name on the booking
 * **Self-service screen:** `#me` (the “Ombuds on a phone” tab). Built for a 390px screen: three tabs (Availability, My details, Preview), 44px tap targets, no horizontal scrolling. In the live service it opens from a private link in the invitation email.
 * **What an ombuds provides:** diksha name, legal name (admin only, never public), man or woman, region, city, temple, time zone, languages with a level, skills, professional background, years of experience, current role or seva, regions and subjects they will not take, a short introduction, and when they are free.
 * **Availability:** they open *windows* (for example 18:00 to 21:00). Each window is cut into 60-minute slots with a 20-minute gap. They set a usual week, then change particular dates, close single times, take a day off, mark a whole week away, or copy a week forward. Visitors can book no sooner than 48 hours ahead and no later than 5 weeks ahead. Booked times are locked.
-* **Approval:** availability and the monthly limit apply at once. Anything a visitor reads, or that affects matching, goes to the Project Manager first.
+* **Approval:** availability and the monthly limit apply at once. Anything a visitor reads, or that affects matching, goes to the Administrator first.
 * **Matching:** the visitor's three answers (language, nearest region, man or woman) filter the list using the languages, region and gender recorded here. Skills, background, experience and role are displayed, not used to filter, because filtering on them would mean asking what the matter is about before the call.
 
 ## Quick start (local)

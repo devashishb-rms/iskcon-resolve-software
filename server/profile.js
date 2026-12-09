@@ -40,8 +40,7 @@ function cleanDetails(d, ref, partial = false) {
   if (!v.name) need('name', 'Please tell us the name visitors will know you by.');
   else if (!PERSON_RX.test(v.name)) p.name = 'Please use letters only for your name.';
   v.legal = str('legal', 120);
-  if (!v.legal)
-    need('legal', 'Your legal name is needed so the Project Manager can verify you. Visitors never see it.');
+  if (!v.legal) need('legal', 'Your legal name is needed so the Administrator can verify you. Visitors never see it.');
   else if (!PERSON_RX.test(v.legal)) p.legal = 'Please use letters only for your legal name.';
   v.g = o.g;
   if (!['m', 'f'].includes(v.g)) {
@@ -165,7 +164,7 @@ function formOf(o, ref) {
     bio: o.bio || '',
   };
 }
-/* The fields that differ, for the Project Manager's review. */
+/* The fields that differ, for the Administrator's review. */
 function diff(a, b) {
   const out = [];
   VISIBLE_KEYS.forEach(k => {

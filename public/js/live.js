@@ -569,7 +569,7 @@ LACT.sendNoSlot = () => {
 /* ---------- staff: sign in and the ombuds workspace ---------- */
 function staffShell(body) {
   const u = LV.me && LV.me.name;
-  return `${siteHeader('signin', { login: true, strip: false, right: u ? `<div class="langsel staffbox"><span class="small muted">${esc(u)}</span><button class="btn sm" data-act="logout">Sign out</button></div>` : null })}
+  return `${siteHeader('signin', { login: true, strip: false, right: u ? `<div class="langsel staffbox"><span class="small muted">${esc(u)}</span><button class="btn sm quiet" data-act="openPw">Change password</button><button class="btn sm" data-act="logout">Sign out</button></div>` : null })}
   <main class="page"><div class="wrap">${body}</div></main>`;
 }
 function liveStaffView(r) {
@@ -592,6 +592,10 @@ function liveStaffView(r) {
   }
   if (LV.me === false) {
     setTimeout(() => go('signin'), 0);
+    return '';
+  }
+  if (['admin', 'director'].includes(LV.me.role)) {
+    setTimeout(() => go('admin'), 0); // administrators work in the admin panel; there is no separate workspace page for them
     return '';
   }
   return staffShell(meLive());
@@ -637,14 +641,14 @@ async function loadAvail() {
 
 function signinView() {
   const s = LV.signin;
-  return `<div class="stack-lg" style="max-width:460px;margin-inline:auto"><div><h1>Ombuds sign in</h1><p class="muted">For ombuds and the Project Manager. Visitors never sign in: their ticket link is all they need.</p></div>
+  return `<div class="stack-lg" style="max-width:460px;margin-inline:auto"><div><h1>Ombuds sign in</h1><p class="muted">For ombuds and the Administrator. Visitors never sign in: their ticket link is all they need.</p></div>
   <form class="card stack" data-live-form="login" novalidate>
    <div class="field"><label for="si-email">Email</label><input id="si-email" name="email" type="email" autocomplete="username" required inputmode="email" autocapitalize="none" spellcheck="false"></div>
    <div class="field"><label for="si-pw">Password</label><input id="si-pw" name="password" type="password" autocomplete="current-password" required></div>
    <label class="choice"><input type="checkbox" data-showpw="si-pw"><span>Show password</span></label>
    ${s.err || SIGNIN_ERR[LV.qs && LV.qs.get('e')] ? `<div class="callout bad" role="alert">${esc(s.err || SIGNIN_ERR[LV.qs.get('e')])}</div>` : ''}
    <div class="row"><button class="btn primary" type="submit" ${s.busy ? 'disabled aria-busy="true"' : ''}>${s.busy ? 'Signing in…' : 'Sign in'}</button>${LV.google ? '<a class="btn" href="/api/auth/google/start">Continue with Google</a>' : ''}</div>
-   <p class="small muted">Forgotten your password? Ask the Project Manager to reset it. There is no email service in this system, by design.</p></form></div>`;
+   <p class="small muted">Forgotten your password? Ask the Administrator to reset it. There is no email service in this system, by design.</p></form></div>`;
 }
 ACT.logout = async () => {
   try {
@@ -658,7 +662,7 @@ ACT.logout = async () => {
 };
 
 const SIGNIN_ERR = {
-  noaccount: 'That Google account does not have an account here. Ask the Project Manager to invite you.',
+  noaccount: 'That Google account does not have an account here. Ask the Administrator to invite you.',
   google: 'Google sign-in did not work. You can use your password instead.',
   cancelled: 'Google sign-in was cancelled.',
 };
@@ -667,23 +671,21 @@ const meTabs = [
   ['rec', 'Records'],
   ['sched', 'Schedule'],
   ['prof', 'Profile'],
-  ['acct', 'Account'],
 ];
 const tabsFor = u =>
   u.role === 'trainee'
     ? [
         ['train', 'Training'],
         ['prof', 'Profile'],
-        ['acct', 'Account'],
       ]
     : u.tiers && u.isMentor
       ? [meTabs[0], meTabs[1], ['ment', 'Mentees'], ...meTabs.slice(2)]
       : meTabs;
 function meLive() {
   const u = LV.me,
-    staff = u.role === 'pm' || u.role === 'director',
+    staff = u.role === 'admin' || u.role === 'director',
     tabs = staff ? [] : tabsFor(u);
-  if (u.role === 'trainee' && !['train', 'prof', 'acct'].includes(LV.mt)) LV.mt = 'train';
+  if (u.role === 'trainee' && !['train', 'prof'].includes(LV.mt)) LV.mt = 'train';
   const intro =
     u.role === 'ombuds'
       ? 'Your conversations, and when you are free.'
@@ -691,26 +693,22 @@ function meLive() {
         ? 'Your training, and your mentor.'
         : 'You are signed in as ' + esc(u.role) + '.';
   const body = staff
-    ? acctTab()
+    ? ''
     : u.role === 'trainee'
       ? LV.mt === 'prof'
         ? profileTab()
-        : LV.mt === 'acct'
-          ? acctTab()
-          : trainTab()
-      : LV.mt === 'conv'
-        ? convTab()
-        : LV.mt === 'rec'
-          ? recordsTab()
-          : LV.mt === 'ment' && u.isMentor && u.tiers
-            ? mentTab()
-            : LV.mt === 'sched'
-              ? scheduleTab()
-              : LV.mt === 'prof'
-                ? profileTab()
-                : acctTab();
+        : trainTab()
+      : LV.mt === 'rec'
+        ? recordsTab()
+        : LV.mt === 'ment' && u.isMentor && u.tiers
+          ? mentTab()
+          : LV.mt === 'sched'
+            ? scheduleTab()
+            : LV.mt === 'prof'
+              ? profileTab()
+              : convTab();
   return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name || '').split(' ')[0] || '')}</h1><p class="muted">${intro}</p></div>
-  ${staff ? `<div class="callout"><b class="t">Project Manager</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>` : statusBanner(u) + (u.role === 'ombuds' ? workBanners(u) : '')}
+  ${staff ? `<div class="callout"><b class="t">Administrator</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>` : statusBanner(u) + (u.role === 'ombuds' ? workBanners(u) : '')}
   ${tabs.length ? `<div class="tabs" role="tablist" aria-label="Workspace">${tabs.map(([k, t]) => `<button role="tab" id="tab-${k}" aria-selected="${LV.mt === k}" class="${LV.mt === k ? 'on' : ''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>` : ''}
   <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${body}</div></div>`;
 }
@@ -766,17 +764,25 @@ ACT.lvReload = async () => {
   render();
 };
 
-function acctTab() {
+/* Change password: not a page and not a tab. A dialog that opens when someone signed in asks for it (the "Change password" button in the header). */
+function pwDialog() {
   const p = LV.pw;
-  return `<div class="stack" style="max-width:520px"><h2>Change your password</h2>
-  <form class="card stack" data-live-form="password" novalidate>
+  return `<h2 style="margin:0 0 .6rem">Change your password</h2>
+  <form class="stack" data-live-form="password" novalidate>
    <div class="field"><label for="pw-cur">Current password</label><input id="pw-cur" name="current" type="password" autocomplete="current-password" required></div>
-   <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="next" type="password" autocomplete="new-password" required minlength="10" aria-describedby="pw-hint"><span id="pw-hint" class="small muted">At least 10 characters. A few ordinary words strung together is both strong and easy to remember.</span></div>
+   <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="next" type="password" autocomplete="new-password" required minlength="10" aria-describedby="pw-hint"><span id="pw-hint" class="small muted">At least 10 characters. Any other devices will be signed out.</span></div>
    <label class="choice"><input type="checkbox" data-showpw="pw-new"><span>Show new password</span></label>
    ${p.err ? `<div class="callout bad" role="alert">${esc(p.err)}</div>` : ''}${p.ok ? '<div class="callout ok" role="status">Password changed. Any other devices were signed out.</div>' : ''}
    <div class="row"><button class="btn primary" type="submit" ${p.busy ? 'disabled' : ''}>${p.busy ? 'Saving…' : 'Change password'}</button></div></form>
-  <p class="small muted">Signed in as ${esc(LV.me.email)}.</p></div>`;
+  <p class="small muted">Signed in as ${esc(LV.me && LV.me.email)}.</p>`;
 }
+ACT.openPw = () => {
+  LV.pw = { err: '', ok: false, busy: false };
+  S.modal = pwDialog();
+  render();
+  const f = $('#pw-cur');
+  if (f) f.focus();
+};
 
 document.addEventListener('submit', async e => {
   const f = e.target.closest && e.target.closest('[data-live-form]');
@@ -816,10 +822,12 @@ document.addEventListener('submit', async e => {
     p.ok = false;
     if ((fd.next || '').length < 10) {
       p.err = 'Please choose a password of at least 10 characters.';
+      S.modal = pwDialog();
       render();
       return;
     }
     p.busy = true;
+    S.modal = pwDialog();
     render();
     try {
       await api('/me/password', { current: fd.current, next: fd.next });
@@ -828,6 +836,7 @@ document.addEventListener('submit', async e => {
       p.err = er.message;
     }
     p.busy = false;
+    S.modal = pwDialog();
     render();
   }
 });

@@ -14,9 +14,9 @@ fs.mkdirSync(out, { recursive: true });
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   server.db
     .prepare(
-      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)"
+      "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'admin','live','Administrator',?)"
     )
-    .run(D.hashPassword('project manager pass'), Date.now());
+    .run(D.hashPassword('administrator pass'), Date.now());
   server.db
     .prepare("UPDATE staff SET email='o1@example.org', pass=? WHERE id='o1'")
     .run(D.hashPassword('ombuds password one'));
@@ -68,9 +68,9 @@ fs.mkdirSync(out, { recursive: true });
     await p.waitForSelector('h1');
     await shot(p, n('09-signin'));
     await p.fill('#si-email', 'pm@example.org');
-    await p.fill('#si-pw', 'project manager pass');
+    await p.fill('#si-pw', 'administrator pass');
     await p.click('button[type=submit]');
-    await p.waitForURL(/#me/);
+    await p.waitForURL(/#admin/);
     await p.goto(base + '#admin');
     await p.waitForSelector('text=Ombuds onboarding');
     await shot(p, n('10-admin-review'));

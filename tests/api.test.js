@@ -278,16 +278,16 @@ async function as(who, method, path, body) {
   return { status: r.status, body: await r.json().catch(() => null), headers: r.headers };
 }
 
-test('onboarding: only the Project Manager can invite; the link is single-use; details are validated', async () => {
+test('onboarding: only the Administrator can invite; the link is single-use; details are validated', async () => {
   db.prepare(
-    "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'pm','live','Project Manager',?)"
-  ).run(D.hashPassword('project manager pass'), Date.now());
+    "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pm1','pm@example.org',?,'admin','live','Administrator',?)"
+  ).run(D.hashPassword('administrator pass'), Date.now());
   assert.equal(
     (await as('admin', 'POST', '/api/admin/invite', { name: 'Gopāla', email: 'g@example.org' })).status,
     401
   );
   assert.equal(
-    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status,
+    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'administrator pass' })).status,
     200
   );
   assert.equal((await as('admin', 'POST', '/api/admin/invite', { name: 'X', email: 'nope' })).status, 400);
@@ -779,7 +779,7 @@ test("photograph: only real images, hidden until live, a live ombuds' new photo 
     (await as('omb', 'POST', '/api/me/photo', { data: Buffer.alloc(500 * 1024, 1).toString('base64') })).status,
     400
   );
-  // a second photo, sent back by the Project Manager: the old one stays
+  // a second photo, sent back by the Administrator: the old one stays
   await as('omb', 'POST', '/api/me/photo', { data: png });
   assert.equal(
     (await as('admin', 'POST', '/api/admin/sendback', { id, reason: 'Please check your languages and levels' })).status,
@@ -825,13 +825,13 @@ test('invitation by email: sent when email is set up, with the private link and 
   try {
     s3.db
       .prepare(
-        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pmx','pmx@example.org',?,'pm','live','PM',?)"
+        "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('pmx','pmx@example.org',?,'admin','live','Administrator',?)"
       )
-      .run(D.hashPassword('project manager pass'), Date.now());
+      .run(D.hashPassword('administrator pass'), Date.now());
     const login = await fetch(b3 + '/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'pmx@example.org', password: 'project manager pass' }),
+      body: JSON.stringify({ email: 'pmx@example.org', password: 'administrator pass' }),
     });
     const ck = login.headers.get('set-cookie').split(';')[0],
       H = { 'Content-Type': 'application/json', Cookie: ck, host: 'resolve.test' };
@@ -1145,7 +1145,7 @@ test('reports: admin only; the annual report reads a view with no ombuds and no 
   assert.ok(cap.people.length >= 12 && cap.topics.length === 5 && Array.isArray(cap.daysByLanguage));
   assert.ok(
     cap.people.every(p => !p.wellbeing),
-    'the Project Manager does not see per-person wellbeing figures'
+    'the Administrator does not see per-person wellbeing figures'
   );
 });
 function RP_publishList(p) {
@@ -1339,7 +1339,7 @@ test('tiers: off by default and invisible; when on, trainees, mentors, promotion
     assert.equal(
       (await ADM('POST', '/api/admin/mentor-flag', { id: 'pm1', isMentor: true })).status,
       400,
-      'the Project Manager cannot be a mentor'
+      'the Administrator cannot be a mentor'
     );
     // a trainee is invited, fills the form WITHOUT availability, and is approved only with a mentor
     inv = (await ADM('POST', '/api/admin/invite', { name: 'Tara Test', email: 'tara@example.org', role: 'trainee' }))
@@ -1489,7 +1489,7 @@ test('tiers: off by default and invisible; when on, trainees, mentors, promotion
   );
 });
 
-test('offering to serve: validated, no way to learn who is already on the panel, Project Manager only, consumed by the invitation, kept 90 days at most', async () => {
+test('offering to serve: validated, no way to learn who is already on the panel, Administrator only, consumed by the invitation, kept 90 days at most', async () => {
   const good = {
     name: 'Rādhā Devī',
     email: 'Radha@Example.org',
@@ -1527,7 +1527,7 @@ test('offering to serve: validated, no way to learn who is already on the panel,
   const row = db.prepare('SELECT * FROM interest').get();
   assert.equal(row.email, 'radha@example.org');
   assert.deepEqual(JSON.parse(row.langs), ['en', 'hi']);
-  // only the Project Manager can read the list
+  // only the Administrator can read the list
   assert.equal((await call('GET', '/api/admin/interest')).status, 401);
   db.prepare(
     "INSERT INTO staff(id,email,pass,role,status,name,created) VALUES('utest9','o9@example.org',?,'ombuds','live','An Ombuds',?)"
@@ -1539,7 +1539,7 @@ test('offering to serve: validated, no way to learn who is already on the panel,
   assert.equal((await call('GET', '/api/admin/interest', null, true)).status, 403);
   await call('POST', '/api/logout', {}, true);
   assert.equal(
-    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status,
+    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'administrator pass' })).status,
     200
   );
   const list = await as('admin', 'GET', '/api/admin/interest');
@@ -1634,7 +1634,7 @@ test('migration runner: steps apply once and in order, an existing database is b
 
 test('administrators: actions are logged without any visitor data, only administrators can read the log, and an idle session expires', async () => {
   assert.equal(
-    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'project manager pass' })).status,
+    (await as('admin', 'POST', '/api/login', { email: 'pm@example.org', password: 'administrator pass' })).status,
     200
   );
   const inv = await as('admin', 'POST', '/api/admin/invite', {
@@ -1650,7 +1650,7 @@ test('administrators: actions are logged without any visitor data, only administ
   for (const a of ['sign_in', 'invite', 'view_panel', 'change_setting']) assert.ok(acts.includes(a), 'logged: ' + a);
   const invited = log.body.entries.find(e => e.action === 'invite');
   assert.equal(invited.target, inv.body.id);
-  assert.equal(invited.who, 'Project Manager');
+  assert.equal(invited.who, 'Administrator');
   assert.equal(invited.target_name, 'Audit Person');
   assert.ok(!acts.includes('view_audit'), 'reading the log is not itself logged');
   // nothing but who, what, to whom and when is ever stored
