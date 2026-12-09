@@ -26,7 +26,10 @@ function fmtZone(ms, tz, opts) {
 }
 const DAYFMT = { weekday: 'long', day: 'numeric', month: 'long' },
   TIMEFMT = { hour: 'numeric', minute: '2-digit', hour12: true };
-const first = n => String(n || '').split(' ')[0];
+const first = n =>
+  String(n || '')
+    .replace(/^HG\s+/i, '')
+    .split(' ')[0]; // the honorific is not a first name
 const pron = g => (g === 'f' ? { s: 'she', S: 'She', o: 'her' } : { s: 'he', S: 'He', o: 'him' });
 const KEEP = 'If you used an address made just for this, keep it. It is the only way back to this conversation.';
 const URGENT = o =>

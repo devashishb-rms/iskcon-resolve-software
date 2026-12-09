@@ -112,11 +112,14 @@ function cleanDetails(d, ref, partial = false) {
   return Object.keys(p).length ? { problems: p, value: v } : { value: v };
 }
 
+/* Everyone on the panel is addressed as "HG" (His or Her Grace). The prefix is added when a name is saved, so it cannot be forgotten. */
+const withHG = n => (/^HG\s/i.test(String(n || '')) ? String(n).trim() : ('HG ' + String(n || '').trim()).trim());
+
 /* The profile as stored: a flat object matching the staff table. */
 function applyColumns(v, ref) {
   const tz = ref.TZS.find(t => t.k === v.tz);
   return {
-    name: v.name,
+    name: v.name ? withHG(v.name) : v.name,
     legal: v.legal,
     g: v.g,
     speaks: v.speaks,
@@ -168,9 +171,10 @@ function formOf(o, ref) {
 function diff(a, b) {
   const out = [];
   VISIBLE_KEYS.forEach(k => {
-    if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) out.push(k);
+    const norm = x => (k === 'name' && x ? withHG(x) : x); // "Gopāla" and "HG Gopāla" are the same name
+    if (JSON.stringify(norm(a[k]) ?? null) !== JSON.stringify(norm(b[k]) ?? null)) out.push(k);
   });
   return out;
 }
 
-module.exports = { cleanDetails, applyColumns, formOf, diff, LIMITS, VISIBLE_KEYS };
+module.exports = { cleanDetails, applyColumns, formOf, diff, LIMITS, VISIBLE_KEYS, withHG };

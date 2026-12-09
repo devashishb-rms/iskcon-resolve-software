@@ -284,7 +284,7 @@ const SV_COMMENT =
 const OMBUDS = [
   {
     id: 'o1',
-    name: 'Mahādeva Dāsa',
+    name: 'HG Mahādeva Dāsa',
     g: 'm',
     reg: 'inW',
     off: 330,
@@ -303,7 +303,7 @@ const OMBUDS = [
   },
   {
     id: 'o2',
-    name: 'Sarasvatī Devī Dāsī',
+    name: 'HG Sarasvatī Devī Dāsī',
     g: 'f',
     reg: 'na',
     off: -300,
@@ -322,7 +322,7 @@ const OMBUDS = [
   },
   {
     id: 'o3',
-    name: 'Nityānanda Dāsa',
+    name: 'HG Nityānanda Dāsa',
     g: 'm',
     reg: 'inE',
     off: 330,
@@ -341,7 +341,7 @@ const OMBUDS = [
   },
   {
     id: 'o4',
-    name: 'Lalitā Devī Dāsī',
+    name: 'HG Lalitā Devī Dāsī',
     g: 'f',
     reg: 'eu',
     off: 60,
@@ -360,7 +360,7 @@ const OMBUDS = [
   },
   {
     id: 'o5',
-    name: 'Govinda Dāsa',
+    name: 'HG Govinda Dāsa',
     g: 'm',
     reg: 'aus',
     off: 600,
@@ -379,7 +379,7 @@ const OMBUDS = [
   },
   {
     id: 'o6',
-    name: 'Rādhikā Devī Dāsī',
+    name: 'HG Rādhikā Devī Dāsī',
     g: 'f',
     reg: 'inS',
     off: 330,
@@ -398,7 +398,7 @@ const OMBUDS = [
   },
   {
     id: 'o7',
-    name: 'Ananta Dāsa',
+    name: 'HG Ananta Dāsa',
     g: 'm',
     reg: 'rca',
     off: 180,
@@ -417,7 +417,7 @@ const OMBUDS = [
   },
   {
     id: 'o8',
-    name: 'Mādhavī Devī Dāsī',
+    name: 'HG Mādhavī Devī Dāsī',
     g: 'f',
     reg: 'sa',
     off: -180,
@@ -436,7 +436,7 @@ const OMBUDS = [
   },
   {
     id: 'o9',
-    name: 'Śyāma Dāsa',
+    name: 'HG Śyāma Dāsa',
     g: 'm',
     reg: 'af',
     off: 120,
@@ -455,7 +455,7 @@ const OMBUDS = [
   },
   {
     id: 'o10',
-    name: 'Kaviraja Dāsa',
+    name: 'HG Kaviraja Dāsa',
     g: 'm',
     reg: 'na',
     off: -480,
@@ -474,7 +474,7 @@ const OMBUDS = [
   },
   {
     id: 'o11',
-    name: 'Vṛndā Devī Dāsī',
+    name: 'HG Vṛndā Devī Dāsī',
     g: 'f',
     reg: 'me',
     off: 240,
@@ -493,7 +493,7 @@ const OMBUDS = [
   },
   {
     id: 'o12',
-    name: 'Candraśekhara Dāsa',
+    name: 'HG Candraśekhara Dāsa',
     g: 'm',
     reg: 'asia',
     off: 420,

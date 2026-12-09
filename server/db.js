@@ -92,6 +92,15 @@ const MIGRATIONS = [
       db.exec("UPDATE staff SET name='Administrator' WHERE role='admin' AND name='Project Manager'");
     },
   },
+  {
+    v: 6,
+    name: 'everyone on the panel is addressed as HG',
+    up: db => {
+      db.exec(
+        "UPDATE staff SET name='HG '||name WHERE role IN ('ombuds','trainee') AND name IS NOT NULL AND name<>'' AND name NOT LIKE 'HG %'"
+      );
+    },
+  },
 ];
 
 function runMigrations(db, file) {

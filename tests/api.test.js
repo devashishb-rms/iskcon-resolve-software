@@ -363,7 +363,7 @@ test('onboarding: only the Administrator can invite; the link is single-use; det
   assert.equal(sub.status, 200);
   assert.equal((await call('POST', '/api/join/get', { token: tk })).status, 404, 'link is single-use');
   // not on the visitor panel until approved
-  assert.ok(!(await panel()).some(o => o.name === 'Gopāla Dāsa'));
+  assert.ok(!(await panel()).some(o => o.name === 'HG Gopāla Dāsa'));
   globalThis.__gopal = db.prepare("SELECT id FROM staff WHERE email='gopal@example.org'").get().id;
 });
 
@@ -401,7 +401,7 @@ test('onboarding: admin sees legal name; send back keeps answers; approve makes 
   assert.equal(db.prepare('SELECT status FROM staff WHERE id=?').get(id).status, 'pending');
   assert.equal((await as('admin', 'POST', '/api/admin/approve', { id })).status, 200);
   const o = (await panel()).find(x => x.id === id);
-  assert.ok(o && o.slots.length > 0 && o.name === 'Gopāla Dāsa');
+  assert.ok(o && o.slots.length > 0 && o.name === 'HG Gopāla Dāsa');
   assert.equal(JSON.stringify(o).includes('Menon'), false, 'legal name must not reach visitors');
   assert.equal(JSON.stringify(o).includes('gopal@'), false);
   assert.deepEqual(o.langs.sort(), ['en', 'ta'], 'working knowledge is not used for matching');
@@ -1370,7 +1370,7 @@ test('tiers: off by default and invisible; when on, trainees, mentors, promotion
     const row = (await ADM('GET', '/api/admin/ombuds')).body.ombuds.find(x => x.id === tid.id);
     assert.equal(row.role, 'trainee');
     assert.equal(row.mentorId, 'o1');
-    assert.equal(row.mentorName, 'Mahādeva Dāsa');
+    assert.equal(row.mentorName, 'HG Mahādeva Dāsa');
     assert.ok(!(await panel()).some(x => x.id === tid.id), 'a trainee is never shown to visitors');
     // the trainee signs in: no bookings, no availability, but their own profile
     const tl = await fetch(base + '/api/login', {
@@ -1381,7 +1381,7 @@ test('tiers: off by default and invisible; when on, trainees, mentors, promotion
     const tck = tl.headers.get('set-cookie').split(';')[0],
       T = p => fetch(base + p, { headers: { Cookie: tck } });
     assert.equal(tl.status, 200);
-    assert.equal((await (await T('/api/me')).json()).user.mentorName, 'Mahādeva Dāsa');
+    assert.equal((await (await T('/api/me')).json()).user.mentorName, 'HG Mahādeva Dāsa');
     assert.equal((await T('/api/me/bookings')).status, 403);
     assert.equal((await T('/api/me/availability')).status, 403);
     assert.equal((await T('/api/me/records')).status, 403);

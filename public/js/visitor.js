@@ -171,7 +171,7 @@ function pHow() {
 }
 
 /* ---------- Booking flow (spec 2.2, 5.3) ---------- */
-const initial = o => [...o.name][0];
+const initial = o => [...firstName(o.name)][0];
 const kvPairs = h =>
   h.replace(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g, '<div class="kv"><dt>$1</dt><dd>$2</dd></div>'); // each label and its value travel together, so they can sit in columns
 function profileCard(o, choose) {
@@ -192,7 +192,7 @@ function profileCard(o, choose) {
    }${o.skills && o.skills.length ? `<dt>Strengths</dt><dd>${o.skills.map(esc).join('; ')}</dd>` : ''}${o.domains && o.domains.length ? `<dt>Background</dt><dd>${o.domains.map(esc).join('; ')}</dd>` : ''}${o.yrs ? `<dt>Experience</dt><dd>${esc(o.yrs)} years as a practising devotee${o.oyrs && o.oyrs !== 'none' ? '; ' + esc(o.oyrs) + ' years helping people through disputes' : '; new to this kind of work'}</dd>` : ''}${o.show && o.show.seva && o.seva ? `<dt>Role in ISKCON</dt><dd>${esc(o.seva)}</dd>` : ''}${o.show && o.show.temple && o.temple ? `<dt>Temple</dt><dd>${esc(o.temple)}</dd>` : ''}
    <dt>Will not take matters from</dt><dd>${o.exR.map(r => REG[r].label).join('; ') || '—'}</dd>
    <dt>Will not take matters about</dt><dd>${o.exT.join('; ') || '—'}</dd></dl>
-   ${choose ? `<div class="acts"><button class="btn primary" data-act="choose" data-id="${o.id}">Choose ${esc(o.name.split(' ')[0])}</button></div>` : ''}</div></article>`);
+   ${choose ? `<div class="acts"><button class="btn primary" data-act="choose" data-id="${o.id}">Choose ${esc(firstName(o.name))}</button></div>` : ''}</div></article>`);
 }
 
 function pBook() {
@@ -384,8 +384,8 @@ function vConn() {
   ${
     f.connShown
       ? `<div class="callout"><b class="t">That is completely fine</b>You can carry on. If you would rather speak to someone with no ties to your community, here are two others who fit what you asked for.
-   <div class="stack" style="margin-top:.8rem">${alts.map(x => `<div class="row between card" style="padding:.8rem 1rem"><span><b>${esc(x.name)}</b> · ${x.langs.map(l => LANGS[l]).join(', ')}</span><button class="btn sm" data-act="switchTo" data-id="${x.id}">Choose ${esc(x.name.split(' ')[0])} instead</button></div>`).join('') || '<p>No one else fits what you asked for.</p>'}</div>
-   <div class="row" style="margin-top:.8rem"><button class="btn primary" data-act="carryOn">Carry on with ${esc(o.name.split(' ')[0])}</button></div></div>`
+   <div class="stack" style="margin-top:.8rem">${alts.map(x => `<div class="row between card" style="padding:.8rem 1rem"><span><b>${esc(x.name)}</b> · ${x.langs.map(l => LANGS[l]).join(', ')}</span><button class="btn sm" data-act="switchTo" data-id="${x.id}">Choose ${esc(firstName(x.name))} instead</button></div>`).join('') || '<p>No one else fits what you asked for.</p>'}</div>
+   <div class="row" style="margin-top:.8rem"><button class="btn primary" data-act="carryOn">Carry on with ${esc(firstName(o.name))}</button></div></div>`
       : ''
   }
   <p class="small muted">This warns rather than blocks, and “I would rather not say” carries no consequence. The answer is counted, never the nature of the connection. The check exists because self-declared exclusions fail in exactly the cases that matter most.</p>
@@ -436,7 +436,7 @@ function vTime() {
   shown.forEach(s => {
     (days[dayKey(s)] = days[dayKey(s)] || []).push(s);
   });
-  const first = o.name.split(' ')[0];
+  const first = firstName(o.name);
   return `<div class="stack-lg"><div class="stack"><h1>${f.resched ? 'Choose a new time with ' : 'Choose a time with '}${esc(o.name)}</h1>
    <p>Each conversation is 60 minutes, at least 48 hours from now. Times are shown in your time (${esc(myTZ())}) with ${esc(first)}’s alongside (${esc(o.tz)}).</p></div>
    ${
@@ -474,7 +474,7 @@ function noSlotHtml() {
       .sort((a, b) => a[1] - b[1])
       .slice(0, 3);
   return `<h3>Nothing suits?</h3><p class="small muted" style="margin:.4rem 0 1rem">We have no way to write back to you, because we do not know who you are. So here is what we can do instead.</p>
-  <h4>People who fit and have an earlier time</h4>${alts.length ? `<div class="stack" style="margin:.5rem 0 1rem">${alts.map(([x, s]) => `<div class="row between card" style="padding:.7rem .9rem"><span><b>${esc(x.name)}</b><br><span class="small muted">next: ${esc(fmtL(s, loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))} your time</span></span><button class="btn sm" data-act="pickOther" data-id="${x.id}">See ${esc(x.name.split(' ')[0])}’s times</button></div>`).join('')}</div>` : '<p class="small" style="margin:.4rem 0 1rem">Nobody else who fits has a time in the next five weeks.</p>'}
+  <h4>People who fit and have an earlier time</h4>${alts.length ? `<div class="stack" style="margin:.5rem 0 1rem">${alts.map(([x, s]) => `<div class="row between card" style="padding:.7rem .9rem"><span><b>${esc(x.name)}</b><br><span class="small muted">next: ${esc(fmtL(s, loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))} your time</span></span><button class="btn sm" data-act="pickOther" data-id="${x.id}">See ${esc(firstName(x.name))}’s times</button></div>`).join('')}</div>` : '<p class="small" style="margin:.4rem 0 1rem">Nobody else who fits has a time in the next five weeks.</p>'}
   <h4>Tell us why, so we can add times</h4>${n.sent ? `<div class="callout ok"><b class="t">Thank you</b>One reason was counted. Nothing was stored about you. Ombuds can open times up to five weeks ahead, so please look again in a few days.</div>` : `<div class="field"><label for="nsw">What stopped you?</label><select id="nsw" data-model="noSlot.why">${WHY.map(w => `<option ${n.why === w ? 'selected' : ''}>${w}</option>`).join('')}</select></div><div class="row" style="margin-top:.6rem"><button class="btn primary sm" data-act="sendNoSlot">Count my reason</button></div><p class="small muted" style="margin-top:.4rem">A fixed list. No text box, no contact details.</p>`}`;
 }
 ACT.noSlot = () => {
@@ -512,7 +512,7 @@ function vConfirm() {
     d = f.d,
     o = OM[f.ombudsId],
     e = f.err,
-    first = o.name.split(' ')[0];
+    first = firstName(o.name);
   const lang = d.lang || (o.langs.includes(f.q.lang) ? f.q.lang : o.langs[0]),
     region = d.region !== '' ? d.region : f.q.region || '';
   return `<div class="stack-lg" style="max-width:700px"><h1>Check and confirm</h1>
@@ -658,7 +658,7 @@ function pTicket(tk) {
     return `<div class="stack-lg" style="max-width:640px"><h1>We cannot find this ticket.</h1><p>It may have been cancelled or deleted. Tickets are deleted 30 days after your last conversation, and we cannot recover one: we do not know who it belongs to.</p><div class="row"><a class="btn primary" href="#book">Book a conversation</a></div></div>`;
   const o = findOm(c.ombuds),
     u = userOf(c),
-    first = o.name.split(' ')[0],
+    first = firstName(o.name),
     he = o.g === 'm' ? 'he' : 'she';
   const day = fmtL(c.slot, loc(), { weekday: 'long', day: 'numeric', month: 'long' }),
     tm = fmtL(c.slot, loc(), O_T),

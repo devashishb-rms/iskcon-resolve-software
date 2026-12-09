@@ -212,6 +212,11 @@ function stage(k) {
     cnt(k);
   }
 }
+/* The first word of a name that is not the honorific: "HG Vraj Vihari Das" is greeted as Vraj. */
+const firstName = n =>
+  String(n || '')
+    .replace(/^HG\s+/i, '')
+    .split(' ')[0];
 const t = k => (T[S.lang] && T[S.lang][k]) || T.en[k] || k;
 const nowD = () => Date.now() + S.staff.dayShift * DAY;
 

@@ -432,7 +432,7 @@ function joinView(tk) {
      <details class="card flat" style="margin-top:1rem"><summary><b>Different hours for a particular date or week?</b> <span class="muted small">(optional)</span></summary><div style="margin-top:.8rem">${comingWeeks('jn', J.avail)}</div></details></fieldset>`
         : joinFinal(J);
   const last = s === 5;
-  return `<div class="stack-lg joinw" style="max-width:780px"><div><h1>${s === 0 ? `Welcome, ${esc((J.name || '').split(' ')[0])}` : STEP_NAMES[s]}</h1><p class="muted">${s === 0 ? 'Tell us about yourself. It takes about ten minutes and works on a phone. Your answers are saved as you go, so you can close this page and come back to the same link.' : `Step ${J.steps.indexOf(s) + 1} of ${J.steps.length}`}</p></div>
+  return `<div class="stack-lg joinw" style="max-width:780px"><div><h1>${s === 0 ? `Welcome, ${esc(firstName(J.name))}` : STEP_NAMES[s]}</h1><p class="muted">${s === 0 ? 'Tell us about yourself. It takes about ten minutes and works on a phone. Your answers are saved as you go, so you can close this page and come back to the same link.' : `Step ${J.steps.indexOf(s) + 1} of ${J.steps.length}`}</p></div>
    ${J.sentBack ? `<div class="callout warn" role="status"><b class="t">Sent back</b>${esc(J.sentBack)}. Your answers are kept; change what you need and send again.</div>` : ''}
    ${qerr ? `<div class="callout bad" role="alert">${esc(qerr)}</div>` : ''}${bar}
    <form data-live-form="none" novalidate>${body}</form>

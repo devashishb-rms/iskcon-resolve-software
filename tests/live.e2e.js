@@ -177,7 +177,7 @@ async function test(name, fn) {
     await m.click('[data-act=assign]');
     await m.waitForSelector('text=Suggested for you');
     assert.ok(
-      (await m.locator('text=Do you know Kaviraja').count()) > 0,
+      (await m.locator('text=Do you know HG Kaviraja').count()) > 0,
       'the person with the named experience is chosen'
     );
     assert.ok((await m.locator('text=Financial and legal').count()) > 0, 'the reason is given');
@@ -647,7 +647,7 @@ async function test(name, fn) {
 
   await test('the visitor panel does not show them yet; the Administrator sees the review with the legal name', async () => {
     const before = await (await fetch(base + 'api/panel')).json();
-    assert.ok(!before.ombuds.some(x => x.name === 'Gopāla Dāsa'));
+    assert.ok(!before.ombuds.some(x => x.name === 'HG Gopāla Dāsa'));
     await admin.goto(base + '#admin');
     await admin.reload();
     await admin.waitForSelector('text=New ombuds, first submission');
@@ -660,7 +660,7 @@ async function test(name, fn) {
     await admin.click('[data-act=adApprove]');
     await admin.waitForSelector('text=It is live now.');
     const after = await (await fetch(base + 'api/panel')).json();
-    const g = after.ombuds.find(x => x.name === 'Gopāla Dāsa');
+    const g = after.ombuds.find(x => x.name === 'HG Gopāla Dāsa');
     assert.ok(g && g.slots.length > 0);
     assert.ok(!JSON.stringify(g).includes('Menon'));
     assert.ok(g.photo > 0, 'the photograph reaches visitors once approved');
@@ -669,7 +669,7 @@ async function test(name, fn) {
 
   await test('the ombuds edits their profile (waits for approval) and schedule (applies at once), including one particular date', async () => {
     await o.goto(base + '#me');
-    await o.waitForSelector('text=Welcome, Gopāla');
+    await o.waitForSelector('text=Welcome, HG Gopāla');
     await o.click('#tab-prof');
     await o.waitForSelector('text=Preview: what a visitor reads');
     await o.setInputFiles('#photo-pf', { name: 'new.png', mimeType: 'image/png', buffer: pngBuffer() });
@@ -714,7 +714,7 @@ async function test(name, fn) {
     assert.ok(Object.keys(JSON.parse(row.ovr)).length === 1);
     const pub = await (await fetch(base + 'api/panel')).json();
     assert.ok(
-      pub.ombuds.find(x => x.name === 'Gopāla Dāsa').bio.startsWith('I taught'),
+      pub.ombuds.find(x => x.name === 'HG Gopāla Dāsa').bio.startsWith('I taught'),
       'visitors still see the approved text'
     );
   });
@@ -741,7 +741,7 @@ async function test(name, fn) {
   });
 
   await test('the new ombuds can be booked by a visitor, and sees the booking as numbers only', async () => {
-    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'Gopāla Dāsa');
+    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'HG Gopāla Dāsa');
     const b = await (
       await fetch(base + 'api/book', {
         method: 'POST',
@@ -767,7 +767,7 @@ async function test(name, fn) {
   });
 
   await test('Records tab: report a conversation, link a returning visitor, close the matter with fixed choices only', async () => {
-    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'Gopāla Dāsa');
+    const g = (await (await fetch(base + 'api/panel')).json()).ombuds.find(x => x.name === 'HG Gopāla Dāsa');
     const b2 = await (
       await fetch(base + 'api/book', {
         method: 'POST',
@@ -794,7 +794,7 @@ async function test(name, fn) {
     ); // they have both happened
     await o.goto(base + '#me');
     await o.reload();
-    await o.waitForSelector('text=Welcome, Gopāla');
+    await o.waitForSelector('text=Welcome, HG Gopāla');
     await o.click('#tab-rec');
     await o.waitForSelector('text=To record');
     assert.ok((await o.locator('[data-act=recOpen]').count()) >= 2, 'both conversations are waiting');
@@ -1056,7 +1056,7 @@ async function test(name, fn) {
           (await tp.locator('#tab-conv').count()) === 0,
         'a trainee has no Conversations or Records'
       );
-      assert.ok((await tp.locator('text=Mahādeva Dāsa').count()) > 0, 'the trainee sees who their mentor is');
+      assert.ok((await tp.locator('text=HG Mahādeva Dāsa').count()) > 0, 'the trainee sees who their mentor is');
       // the mentor sees counts and flags only
       const tid = sx.db.prepare("SELECT id FROM staff WHERE email='tara@example.org'").get().id,
         wk = new Date().setUTCHours(0, 0, 0, 0);

@@ -397,7 +397,7 @@ const livePTicket = function (tk) {
     return `<div class="stack-lg" style="max-width:640px"><h1>We cannot find this ticket.</h1><p>It may have been cancelled or deleted, or the link may have been copied incompletely. Tickets are deleted 30 days after your last conversation, and we cannot recover one: we do not know who it belongs to.</p><div class="row"><a class="btn primary" href="#book">Book a conversation</a></div></div>`;
   const d = e.d,
     o = d.ombuds || { name: 'your ombuds', g: 'm', off: 0, tz: '' },
-    first = o.name.split(' ')[0],
+    first = firstName(o.name),
     he = o.g === 'm' ? 'he' : 'she';
   const notice = e.notice ? `<div class="callout ok" role="status"><b class="t">Done</b>${esc(e.notice)}</div>` : '';
   const rows = `<table class="kept"><tbody><tr><td>${esc(d.id)}</td><td class="y">${esc(o.name)}, the time, camera ${d.camOff ? 'off' : 'on'}, trainee ${d.trainee === 'yes' ? 'yes' : 'no'}, joining: ${esc(d.joining)}. The exact time is deleted 30 days after your last conversation.</td></tr><tr><td>${esc(d.userId)}</td><td class="y">The region (${esc(d.region && REG[d.region] ? REG[d.region].label : 'not given')}) and language (${esc(LANGS[d.lang] || d.lang)}) you chose. Nothing else.</td></tr><tr><td>Counters</td><td class="y">Which door, the connection answer, a few separate tallies</td></tr>${d.email ? `<tr><td>Your email</td><td class="y">${esc(d.email)}, encrypted. Deleted 30 days after your last conversation, or when you remove it.</td></tr>` : ''}<tr><td>Not stored</td><td class="n">${d.email ? 'Your phone number, or why you booked. Never asked.' : 'Your name, email, phone number, or why you booked. Never asked.'}</td></tr></tbody></table>`;
@@ -707,7 +707,7 @@ function meLive() {
             : LV.mt === 'prof'
               ? profileTab()
               : convTab();
-  return `<div class="stack-lg"><div><h1>Welcome, ${esc((u.name || '').split(' ')[0] || '')}</h1><p class="muted">${intro}</p></div>
+  return `<div class="stack-lg"><div><h1>Welcome, ${esc(u.name || '')}</h1><p class="muted">${intro}</p></div>
   ${staff ? `<div class="callout"><b class="t">Administrator</b>Invite ombuds, review what they submit, and see who the panel covers. <div class="row" style="margin-top:.6rem"><a class="btn primary" href="#admin">Open onboarding (admin)</a></div></div>` : statusBanner(u) + (u.role === 'ombuds' ? workBanners(u) : '')}
   ${tabs.length ? `<div class="tabs" role="tablist" aria-label="Workspace">${tabs.map(([k, t]) => `<button role="tab" id="tab-${k}" aria-selected="${LV.mt === k}" class="${LV.mt === k ? 'on' : ''}" data-act="lvTab" data-t="${k}">${t}</button>`).join('')}</div>` : ''}
   <div role="tabpanel" aria-labelledby="tab-${LV.mt}">${body}</div></div>`;

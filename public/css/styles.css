@@ -3133,3 +3133,25 @@ main.vis .serve .asks h3 {
     padding-left: 3rem;
   }
 }
+
+/* signed-in header on phones: the name and the two buttons take their own row, so a long name never pushes the page sideways */
+.staffbox {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem 0.6rem;
+  white-space: normal;
+}
+.staffbox .small {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  header.site .bar:has(.staffbox) .staffbox {
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-self: center;
+    justify-content: center;
+  }
+}
