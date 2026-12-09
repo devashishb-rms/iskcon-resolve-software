@@ -857,7 +857,7 @@ function adminGate() {
     );
   if (!LV2.ad) {
     LV2.ad = {
-      tab: 'review',
+      tab: 'panel',
       list: null,
       cov: null,
       inv: { name: '', email: '', err: '', busy: false, link: null },
@@ -903,14 +903,14 @@ function adminView() {
     waiting = L.filter(o => o.review);
   const ni = (A.interest || []).length,
     tabs = [
+      ['panel', 'The panel'],
       ['review', `Review${waiting.length ? ` (${waiting.length})` : ''}`],
       ['interest', `Interest${ni ? ` (${ni})` : ''}`],
-      ['audit', 'Activity'],
-      ['panel', 'The panel'],
+      ['invite', 'Invite'],
       ['cover', 'Coverage'],
       ['reports', 'Reports'],
       ['access', 'Access'],
-      ['invite', 'Invite'],
+      ['audit', 'Activity'],
       ['options', 'Options'],
     ];
   return `<div class="stack-lg"><div><h1>Ombuds onboarding</h1><p class="muted">Invite a new ombuds, review what people send in, and see what the panel covers. People fill in their own details; you approve what visitors will read.</p></div>

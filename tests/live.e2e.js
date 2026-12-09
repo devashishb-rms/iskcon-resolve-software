@@ -371,6 +371,13 @@ async function test(name, fn) {
     await admin.waitForURL(/#admin/);
     await admin.goto(base + '#admin');
     await admin.waitForSelector('text=Ombuds onboarding');
+    const tabNames = (await admin.locator('[role=tab]').allInnerTexts()).map(t => t.replace(/\s*\(\d+\)$/, ''));
+    assert.deepEqual(
+      tabNames,
+      ['The panel', 'Review', 'Interest', 'Invite', 'Coverage', 'Reports', 'Access', 'Activity', 'Options'],
+      'tab order'
+    );
+    assert.equal(await admin.getAttribute('#adt-panel', 'aria-selected'), 'true', 'the admin page opens on The panel');
     await admin.click('#adt-invite');
     await admin.fill('#iv-n', 'Gopāla Dāsa');
     await admin.fill('#iv-e', 'gopal@example.org');
@@ -650,6 +657,8 @@ async function test(name, fn) {
     assert.ok(!before.ombuds.some(x => x.name === 'HG Gopāla Dāsa'));
     await admin.goto(base + '#admin');
     await admin.reload();
+    await admin.waitForSelector('text=Ombuds onboarding');
+    await admin.click('#adt-review'); // the panel opens first; submissions are on the Review tab
     await admin.waitForSelector('text=New ombuds, first submission');
     assert.ok((await admin.locator('text=Gopal Menon').count()) > 0);
     assert.ok(
@@ -1033,6 +1042,8 @@ async function test(name, fn) {
       // approval needs a mentor
       await pa.goto(bx + '#admin');
       await pa.reload();
+      await pa.waitForSelector('text=Ombuds onboarding');
+      await pa.click('#adt-review');
       await pa.waitForSelector('text=Tara Test');
       await pa.waitForSelector('select[data-tier=mentor]');
       await pa.click('[data-act=adApprove]');
