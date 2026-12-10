@@ -12,6 +12,31 @@ Prepared 9 Dec 2026. Each question says why it matters and what we will do if th
 | A4 | **Legal text.** The draft Privacy Policy and Terms of Service need: the legal entity and address, a privacy contact, the minimum age, retention periods for the anonymised records (cases, surveys, counters), governing law and courts, the liability wording, and any disclosures the law requires. Who reviews them? | These pages are live as drafts with bracketed gaps. They should not be treated as final until a lawyer has read them. | Pages stay marked "Draft for review". |
 | A5 | **Who are the real ombuds, and when do we launch?** Twelve sample profiles are still live and bookable. | Visitors can book people who do not exist, so the sample profiles must be removed before the link is shared. | Samples stay until told otherwise. |
 
+### A1 in detail: the five "how did the matter end" values (`ended_as`)
+
+**What the specification says.** One line in the data tables: `handled_as / ended_as`, `enum(7) / enum(5)`, filled in on the closing form. It never lists the five values. Elsewhere it says (a) the annual report **can never say "whether a matter was resolved"**, and (b) when the booking email is deleted, "only two categories survive: why they could not book, and how it was resolved".
+**What the build does.** The closing form is live. When five values are supplied it shows them as a single choice and requires one before a matter can close; the annual report counts them under the "nothing below five" rule. Today the list is empty, so the question is not asked and `ended_as` is blank on every closed case.
+
+**Questions for the sponsors**
+
+1. **What are the five values?** Please give the exact wording of each, in the order to show them. (A short id for each is added by us.)
+2. **Do they describe how the conversations ended, or whether the problem was resolved?** The report must never claim a matter was resolved, so the values should describe the *route taken at the close* ("visitor decided to…", "referred to…", "no further contact"), not the success of it. Is that the intent? If the sponsors do mean outcomes, how do they square that with the report's own "can never say" list?
+3. **Is there a value for "we do not know"?** Most matters end without the ombuds learning what happened (the visitor simply does not return). Must one of the five be "unknown / no further contact", or should the ombuds be allowed to leave it blank?
+4. **Single choice or several?** `enum(5)` suggests exactly one. Please confirm.
+5. **Required or optional?** If required, an ombuds cannot close a matter without choosing one. If optional, some cases will be blank. Which?
+6. **How does it differ from "how the case was handled"** (`handled_as`: listening, information, coaching, shuttle diplomacy, facilitated dialogue, referral, formal process, referred to the Child Protection Office)? Should "referred" or "formal process" also appear as an ending, or must the five avoid repeating those?
+7. **Does it appear in the annual report, and next to what?** Alone, or cross-tabulated with category, region or handled-as? Any cross-tab below five cases is withheld.
+8. **The specification's table says `handled_as` has seven values but lists eight** (the eighth is the Child Protection Office referral added in the VV edits). Please confirm eight is right, and that `ended_as` is still five after the VV edits.
+9. **Translations.** The five labels need Hindi, Bengali, Spanish and Russian versions approved by each language owner. Who supplies them?
+10. **Cases already closed.** Matters closed before the values exist have no value. Is blank acceptable, or should we ask ombuds to go back and fill them in?
+
+**A starting list for the sponsors to react to** (ours, not from the specification; please edit freely):
+1. The visitor left with a clearer view of their options and no further step planned
+2. The visitor decided to approach the other person or people directly
+3. The visitor decided to pursue a formal process
+4. The visitor was pointed to help outside ISKCON
+5. No further contact (outcome unknown)
+
 ## B. Needs a sponsor decision (we have a working default)
 
 | # | Question | Default |
